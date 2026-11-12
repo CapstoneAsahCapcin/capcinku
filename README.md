@@ -1,7 +1,7 @@
 # capcinku
 
 Minimal fullstack setup with:
-- **Frontend:** React + Vite (`/client`)
+- **Frontend:** React + Vite + Tailwind CSS (`/client`)
 - **Backend:** Express + Joi (`/server`)
 
 ## Run locally
