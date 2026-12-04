@@ -12,6 +12,8 @@ import {
   LuPackage,
 } from "react-icons/lu";
 
+import { currentDate } from "../utils/utils";
+
 const ADMIN_TABS = [
   { id: "ringkasan", label: "Ringkasan & Keuangan", icon: LuChartColumn },
   {
@@ -37,7 +39,6 @@ export default function NavBar({
   role = "karyawan", // 'admin' | 'karyawan'
   userName,
   outlet = "Outlet UNAIR",
-  dateText = "Selasa, 20 November 2026",
   isModeMahir = true,
   onToggleModeMahir,
   activeTab,
@@ -70,7 +71,7 @@ export default function NavBar({
                     {isAdmin ? "Capcinku Admin" : "Capcinku Kasir"}
                   </h1>
                   <p className="text-[11px] sm:text-xs font-semibold text-slate-900/85 mt-0.5 truncate">
-                    {outlet} • {dateText}
+                    {outlet} • {currentDate('id-ID')}
                   </p>
                 </div>
               </div>
