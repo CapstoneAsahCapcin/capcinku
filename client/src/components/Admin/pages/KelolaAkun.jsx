@@ -11,8 +11,9 @@ import {
   LuSearch,
   LuTriangleAlert,
 } from "react-icons/lu";
-import AkunModal from "./AkunModal";
-import TombolInput from "./TombolInput";
+import AkunModal from "../AkunModal";
+import TombolInput from "../TombolInput";
+import HeaderHalaman from "../../HeaderHalaman";
 
 const INITIAL_ACCOUNTS = [
   {
@@ -37,7 +38,7 @@ const INITIAL_ACCOUNTS = [
   },
 ];
 
-export default function KelolaAkunTab() {
+export default function KelolaAkun() {
   const [accounts, setAccounts] = useState(INITIAL_ACCOUNTS);
   const [filterRole, setFilterRole] = useState("all"); // 'all' | 'admin' | 'karyawan'
   const [search, setSearch] = useState("");
@@ -100,24 +101,17 @@ export default function KelolaAkunTab() {
   return (
     <section className="space-y-6">
       {/* Header & Tombol Tambah */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Kelola Akun Admin &amp; Karyawan
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Atur akses login kasir karyawan dan administrator (minimal 1 akun
-            admin wajib tersedia)
-          </p>
-        </div>
-
+      <HeaderHalaman
+        title="Kelola Akun Admin & Karyawan"
+        subtitle="Atur akses login kasir karyawan dan administrator (minimal 1 akun admin wajib tersedia)"
+      >
         <TombolInput
           label="Tambah Akun Baru"
           icon={<LuUserPlus className="w-4 h-4 shrink-0" />}
           onClick={() => setModalState({ open: true, mode: "add", data: null })}
           className="w-fit"
         />
-      </div>
+      </HeaderHalaman>
 
       {/* Filter Role & Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

@@ -1,5 +1,6 @@
 // src/components/admin/RingkasanTab.jsx
 import { LuTriangleAlert, LuArrowRight } from "react-icons/lu";
+import HeaderHalaman from "../../HeaderHalaman";
 
 function KartuRingkasan({
   title,
@@ -57,23 +58,17 @@ function TombolAksi({ label, onClick, variant = "primary" }) {
   );
 }
 
-export default function RingkasanTab({ totalActiveStock, onTabChange }) {
+export default function Ringkasan({ totalActiveStock, onTabChange }) {
   return (
     <section className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Ringkasan Keuangan &amp; Stok Hari Ini
-          </h2>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Pantau performa omzet harian, realisasi target penjualan, dan status
-            kas laci
-          </p>
-        </div>
+      <HeaderHalaman
+        title="Ringkasan Keuangan & Stok Hari Ini"
+        subtitle="Pantau performa omzet harian, realisasi target penjualan, dan status kas laci"
+      >
         <span className="inline-flex items-center px-4 py-2 rounded-xl border border-border-main bg-white text-xs font-semibold text-slate-700 shadow-2xs w-fit">
           Update Real-Time dari Kasir
         </span>
-      </div>
+      </HeaderHalaman>
 
       {/* Kartu Ringkasan */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

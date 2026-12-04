@@ -1,5 +1,6 @@
 import { LuPlus, LuHistory } from "react-icons/lu";
-import TombolInput from "./TombolInput";
+import TombolInput from "../TombolInput";
+import HeaderHalaman from "../../HeaderHalaman";
 
 const TABLE_HEADERS = [
   "ID",
@@ -24,20 +25,13 @@ function Td({ children, className = "" }) {
   );
 }
 
-export default function StokTab({ products, onOpenMutasi, onOpenLog }) {
+export default function Stok({ products, onOpenMutasi, onOpenLog }) {
   return (
     <section className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Manajemen Stok &amp; Produk
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Kelola harga jual, pantau batas kedaluwarsa, dan catat mutasi stok
-            harian
-          </p>
-        </div>
-
+      <HeaderHalaman
+        title="Manajemen Stok & Produk"
+        subtitle="Kelola harga jual, pantau batas kedaluwarsa, dan catat mutasi stok harian"
+      >
         <div className="flex flex-wrap items-center gap-3">
           <TombolInput
             label="Log Mutasi Stok"
@@ -51,7 +45,7 @@ export default function StokTab({ products, onOpenMutasi, onOpenLog }) {
             onClick={() => onOpenMutasi("PRD-01")}
           />
         </div>
-      </div>
+      </HeaderHalaman>
 
       <div className="bg-white rounded-2xl border border-border-main shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">

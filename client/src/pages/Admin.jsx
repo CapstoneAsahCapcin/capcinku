@@ -1,11 +1,11 @@
 // src/pages/AdminDashboard.jsx
 import { useState } from "react";
-import RingkasanTab from "../components/Admin/RingkasanTab";
-import PeramalanTab from "../components/Admin/PeramalanTab";
-import StokTab from "../components/Admin/StokTab";
+import Ringkasan from "../components/Admin/pages/Ringkasan";
+import Peramalan from "../components/Admin/pages/Peramalan";
+import Stok from "../components/Admin/pages/Stok";
 import MutasiModal from "../components/Admin/MutasiModal";
 import LogMutasiModal from "../components/Admin/LogMutasiModal";
-import KelolaAkunTab from "../components/Admin/KelolaAkunTab";
+import KelolaAkun from "../components/Admin/pages/KelolaAkun";
 
 const INITIAL_PRODUCTS = [
   {
@@ -133,16 +133,16 @@ export default function AdminDashboard({
   return (
     <main className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-6 sm:pt-8 pb-24 lg:pb-10 font-sans text-slate-800">
       {activeTab === "ringkasan" && (
-        <RingkasanTab
+        <Ringkasan
           totalActiveStock={totalActiveStock}
           onTabChange={onTabChange}
         />
       )}
 
-      {activeTab === "peramalan" && <PeramalanTab />}
+      {activeTab === "peramalan" && <Peramalan />}
 
       {activeTab === "stok" && (
-        <StokTab
+        <Stok
           products={products}
           onOpenMutasi={(productId) =>
             setMutasiModal({ open: true, productId })
@@ -151,7 +151,7 @@ export default function AdminDashboard({
         />
       )}
 
-      {activeTab === "kelola" && <KelolaAkunTab />}
+      {activeTab === "kelola" && <KelolaAkun />}
 
       <MutasiModal
         isOpen={mutasiModal.open}

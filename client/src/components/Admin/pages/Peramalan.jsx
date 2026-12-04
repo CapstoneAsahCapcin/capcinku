@@ -1,6 +1,7 @@
 // src/components/admin/PeramalanTab.jsx
 import { useState } from "react";
 import { LuSparkles } from "react-icons/lu";
+import HeaderHalaman from "../../HeaderHalaman";
 
 const WEATHER_OPTIONS = ["Panas", "Cerah", "Mendung", "Hujan"];
 
@@ -30,7 +31,7 @@ function Opsi({ label, value, onChange, options = ["Ya", "Tidak"] }) {
   );
 }
 
-export default function PeramalanTab() {
+export default function Peramalan() {
   const [cuaca, setCuaca] = useState("Cerah");
   const [liburUnair, setLiburUnair] = useState("Tidak");
   const [liburIts, setLiburIts] = useState("Tidak");
@@ -65,20 +66,14 @@ export default function PeramalanTab() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Peramalan Stok &amp; Ringkasan AI
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Atur parameter fitur sesuai data latih model lalu tekan Prediksi
-            untuk melihat output perkiraan stok &amp; ringkasan AI
-          </p>
-        </div>
+      <HeaderHalaman
+        title="Peramalan Stok & Ringkasan AI"
+        subtitle="Atur parameter fitur sesuai data latih model lalu tekan Prediksi untuk melihat output perkiraan stok & ringkasan AI"
+      >
         <span className="inline-flex items-center px-4 py-2 rounded-xl text-xs font-semibold bg-badge-ai-bg text-badge-ai-text border border-indigo-200 shadow-2xs w-fit">
           Model Random Forest v2.4 + Gemini
         </span>
-      </div>
+      </HeaderHalaman>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Form Parameter */}
