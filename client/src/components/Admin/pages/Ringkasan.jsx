@@ -1,4 +1,3 @@
-// src/components/admin/RingkasanTab.jsx
 import { LuTriangleAlert, LuArrowRight } from "react-icons/lu";
 import HeaderHalaman from "../../HeaderHalaman";
 
@@ -58,7 +57,7 @@ function TombolAksi({ label, onClick, variant = "primary" }) {
   );
 }
 
-export default function Ringkasan({ totalActiveStock, onTabChange }) {
+export default function Ringkasan({ totalActiveStock = 128, onTabChange }) {
   return (
     <section className="space-y-6">
       <HeaderHalaman
