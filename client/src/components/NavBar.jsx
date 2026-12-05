@@ -2,6 +2,7 @@
 import {
   LuCupSoda,
   LuUser,
+  LuUsers,
   LuShieldCheck,
   LuLogOut,
   LuShoppingBag,
@@ -22,6 +23,7 @@ const ADMIN_TABS = [
     icon: LuZap,
   },
   { id: "stok", label: "Manajemen Stok & Produk", icon: LuPackage },
+  { id: "kelola", label: "Kelola Akun", icon: LuUsers },
 ];
 
 const KARYAWAN_BASE_TABS = [
