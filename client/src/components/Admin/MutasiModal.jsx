@@ -1,5 +1,5 @@
 // src/components/admin/MutasiModal.jsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { LuX, LuChevronDown } from "react-icons/lu";
 
 export default function MutasiModal({
@@ -16,6 +16,14 @@ export default function MutasiModal({
     exp: "2026-11-23",
     note: "",
   });
+  const [error, setError] = useState("");
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (isOpen && dialog && !dialog.open) dialog.showModal();
+    if (!isOpen && dialog?.open) dialog.close();
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -28,27 +36,35 @@ export default function MutasiModal({
       exp: target.exp,
       note: "",
     });
+    setError("");
   }, [isOpen, initialProductId, products]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if ((Number(form.qty) || 0) <= 0) return;
-    onSave(form);
+    if ((Number(form.qty) || 0) <= 0) {
+      setError("Jumlah porsi harus lebih dari 0.");
+      return;
+    }
+    setError(onSave(form) || "");
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
-      onClick={onClose}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="mutasi-title"
+      className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none border-0 bg-transparent p-4 text-slate-800 backdrop:bg-slate-900/50 backdrop:backdrop-blur-[2px]"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
-      <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-[500px] p-6 sm:p-7 relative border border-border-main"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="flex min-h-full items-center justify-center">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[500px] max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:p-7 relative border border-border-main">
         <div className="flex items-center justify-between pb-4">
-          <h3 className="text-base font-bold text-slate-900">
+          <h3 id="mutasi-title" className="text-base font-bold text-slate-900">
             Input Mutasi Stok Produk
           </h3>
           <button
@@ -62,6 +78,14 @@ export default function MutasiModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+          {error && (
+            <p
+              role="alert"
+              className="p-3 rounded-xl bg-badge-warning-bg border border-amber-200 text-xs font-semibold text-badge-warning-text"
+            >
+              {error}
+            </p>
+          )}
           <div>
             <label
               htmlFor="produk-select"
@@ -72,6 +96,7 @@ export default function MutasiModal({
             <div className="relative">
               <select
                 id="produk-select"
+                autoFocus
                 value={form.productId}
                 onChange={(e) =>
                   setForm({ ...form, productId: e.target.value })
@@ -181,6 +206,7 @@ export default function MutasiModal({
           </div>
         </form>
       </div>
-    </div>
+      </div>
+    </dialog>
   );
 }

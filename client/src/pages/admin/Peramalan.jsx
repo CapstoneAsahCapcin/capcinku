@@ -1,7 +1,7 @@
 // src/components/admin/PeramalanTab.jsx
 import { useState } from "react";
 import { LuSparkles } from "react-icons/lu";
-import HeaderHalaman from "../../HeaderHalaman";
+import HeaderHalaman from "../../components/HeaderHalaman";
 
 const WEATHER_OPTIONS = ["Panas", "Cerah", "Mendung", "Hujan"];
 

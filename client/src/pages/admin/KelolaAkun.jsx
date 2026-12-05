@@ -9,38 +9,14 @@ import {
   LuEyeOff,
   LuTriangleAlert,
 } from "react-icons/lu";
-import AkunModal from "../AkunModal";
-import TombolInput from "../TombolInput";
-import HeaderHalaman from "../../HeaderHalaman";
-import Tabel, { Td } from "../../Tabel";
-import FilterSearch from "../../FilterSearch";
+import AkunModal from "../../components/Admin/AkunModal";
+import TombolInput from "../../components/Admin/TombolInput";
+import HeaderHalaman from "../../components/HeaderHalaman";
+import Tabel, { Td } from "../../components/Tabel";
+import FilterSearch from "../../components/FilterSearch";
 
-const INITIAL_ACCOUNTS = Array.from({ length: 13 }, (_, i) => {
-  const isAdmin = i % 2 === 0 && i !== 12;
-  const num = String(Math.floor(i / 2) + 1).padStart(2, "0");
-
-  return isAdmin
-    ? {
-        id: `ADM-${num}`,
-        name: `Budi Hartono ${num}`,
-        role: "admin",
-        username: `admin.budi${num}`,
-        email: `budi${num}@capcinku.id`,
-        password: "admin123",
-        outlet: "Outlet UNAIR",
-        status: "Aktif",
-      }
-    : {
-        id: `KRY-${num}`,
-        name: `Siti Aminah ${num}`,
-        role: "karyawan",
-        username: `siti.aminah${num}`,
-        email: `siti.aminah${num}@capcinku.id`,
-        password: "kasir123",
-        outlet: "Outlet UNAIR",
-        status: "Aktif",
-      };
-});
+const hasActiveAdmin = (accounts) =>
+  accounts.some((acc) => acc.role === "admin" && acc.status === "Aktif");
 
 const TABLE_HEADERS = [
   "Nama & Role",
@@ -52,8 +28,7 @@ const TABLE_HEADERS = [
   "Aksi",
 ];
 
-export default function KelolaAkunTab() {
-  const [accounts, setAccounts] = useState(INITIAL_ACCOUNTS);
+export default function KelolaAkunTab({ accounts, setAccounts }) {
   const [filterRole, setFilterRole] = useState("all");
   const [search, setSearch] = useState("");
   const [visiblePasswords, setVisiblePasswords] = useState({});
@@ -63,7 +38,11 @@ export default function KelolaAkunTab() {
     data: null,
   });
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
 
+  const activeAdminCount = accounts.filter(
+    (acc) => acc.role === "admin" && acc.status === "Aktif",
+  ).length;
   const adminCount = accounts.filter((acc) => acc.role === "admin").length;
   const karyawanCount = accounts.filter(
     (acc) => acc.role === "karyawan",
@@ -98,6 +77,7 @@ export default function KelolaAkunTab() {
   };
 
   const handleSaveAccount = (formData) => {
+    let updatedAccounts;
     if (modalState.mode === "add") {
       const prefix = formData.role === "admin" ? "ADM" : "KRY";
       const maxNum = accounts
@@ -108,28 +88,37 @@ export default function KelolaAkunTab() {
         );
       const nextNum = String(maxNum + 1).padStart(2, "0");
 
-      setAccounts((prev) => [
-        ...prev,
+      updatedAccounts = [
+        ...accounts,
         { id: `${prefix}-${nextNum}`, ...formData },
-      ]);
+      ];
     } else if (modalState.mode === "edit" && modalState.data) {
-      setAccounts((prev) =>
-        prev.map((acc) =>
-          acc.id === modalState.data.id ? { ...acc, ...formData } : acc,
-        ),
+      updatedAccounts = accounts.map((acc) =>
+        acc.id === modalState.data.id ? { ...acc, ...formData } : acc,
       );
     }
+
+    if (!updatedAccounts || !hasActiveAdmin(updatedAccounts)) {
+      return "Minimal harus ada 1 akun Admin aktif.";
+    }
+
+    setAccounts(updatedAccounts);
     setModalState({ open: false, mode: "add", data: null });
+    return "";
   };
 
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
-    if (deleteTarget.role === "admin" && adminCount <= 1) {
-      setDeleteTarget(null);
+    const updatedAccounts = accounts.filter(
+      (acc) => acc.id !== deleteTarget.id,
+    );
+    if (!hasActiveAdmin(updatedAccounts)) {
+      setDeleteError("Minimal harus ada 1 akun Admin aktif.");
       return;
     }
-    setAccounts((prev) => prev.filter((acc) => acc.id !== deleteTarget.id));
+    setAccounts(updatedAccounts);
     setDeleteTarget(null);
+    setDeleteError("");
   };
 
   const renderRoleBadge = (isAdmin) => (
@@ -185,7 +174,10 @@ export default function KelolaAkunTab() {
   };
 
   const renderActionButtons = (acc) => {
-    const cannotDeleteAdmin = acc.role === "admin" && adminCount <= 1;
+    const cannotDeleteAdmin =
+      acc.role === "admin" &&
+      acc.status === "Aktif" &&
+      activeAdminCount <= 1;
     return (
       <div className="inline-flex items-center gap-2">
         <button
@@ -200,7 +192,10 @@ export default function KelolaAkunTab() {
         <button
           type="button"
           disabled={cannotDeleteAdmin}
-          onClick={() => setDeleteTarget(acc)}
+          onClick={() => {
+            setDeleteError("");
+            setDeleteTarget(acc);
+          }}
           title={
             cannotDeleteAdmin
               ? "Tidak dapat dihapus: minimal harus ada 1 akun admin"
@@ -223,7 +218,7 @@ export default function KelolaAkunTab() {
     <section className="space-y-6">
       <HeaderHalaman
         title="Kelola Akun Admin & Karyawan"
-        subtitle="Atur akses login kasir karyawan dan administrator (minimal 1 akun admin wajib tersedia)"
+        subtitle="Demo lokal: perubahan akun hanya dipertahankan selama sesi aplikasi dan belum disimpan ke backend."
       >
         <TombolInput
           label="Tambah Akun Baru"
@@ -308,7 +303,7 @@ export default function KelolaAkunTab() {
         mode={modalState.mode}
         initialData={modalState.data}
         existingAccounts={accounts}
-        adminCount={adminCount}
+        activeAdminCount={activeAdminCount}
         onClose={() => setModalState({ open: false, mode: "add", data: null })}
         onSave={handleSaveAccount}
       />
@@ -335,13 +330,24 @@ export default function KelolaAkunTab() {
                   {deleteTarget.username}) akan dihapus permanen dan tidak bisa
                   digunakan untuk login lagi.
                 </p>
+                {deleteError && (
+                  <p
+                    role="alert"
+                    className="mt-2 text-xs font-semibold text-badge-warning-text"
+                  >
+                    {deleteError}
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => setDeleteTarget(null)}
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteError("");
+                }}
                 className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-border-main rounded-lg hover:bg-surface-card transition cursor-pointer"
               >
                 Batal

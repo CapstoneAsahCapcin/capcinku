@@ -1,7 +1,7 @@
 // src/App.jsx
 import { useState } from "react";
 import NavBar from "./components/NavBar";
-import AdminDashboard from "./pages/Admin";
+import AdminDashboard from "./pages/admin/Admin";
 
 export default function App() {
   const [role, setRole] = useState("admin"); // 'admin' | 'karyawan'

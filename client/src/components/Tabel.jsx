@@ -191,7 +191,7 @@ export default function Tabel({
           <div className="flex items-center gap-2 text-sm">
             <button
               type="button"
-              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+              onClick={() => setCurrentPage(Math.max(safePage - 1, 1))}
               disabled={safePage === 1}
               className="px-3 py-1.5 rounded-lg border border-border-main bg-white text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-surface-card transition-all font-medium cursor-pointer"
             >
@@ -202,9 +202,7 @@ export default function Tabel({
             </span>
             <button
               type="button"
-              onClick={() =>
-                setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-              }
+              onClick={() => setCurrentPage(Math.min(safePage + 1, totalPages))}
               disabled={safePage === totalPages}
               className="px-3 py-1.5 rounded-lg border border-border-main bg-white text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-surface-card transition-all font-medium cursor-pointer"
             >

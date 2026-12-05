@@ -1,78 +1,11 @@
 import { useState } from "react";
 import { LuHistory, LuPlus, LuPencil } from "react-icons/lu";
-import SectionHeader from "../../HeaderHalaman";
-import TombolInput from "../TombolInput";
-import FilterSearch from "../../FilterSearch";
-import Tabel, { Td } from "../../Tabel";
-import MutasiModal from "../MutasiModal";
-import LogMutasiModal from "../LogMutasiModal";
-
-const PRODUCT_TEMPLATES = [
-  {
-    name: "Es Cincau Jumbo",
-    price: 12000,
-    stock: 24,
-    exp: "2026-11-23",
-    lastMutation: "Restock +30 (Kemarin)",
-    status: "Aktif",
-  },
-  {
-    name: "Es Cincau Gula Aren",
-    price: 11000,
-    stock: 28,
-    exp: "2026-11-23",
-    lastMutation: "Restock +35 (Kemarin)",
-    status: "Aktif",
-  },
-  {
-    name: "Es Cincau Milo",
-    price: 13000,
-    stock: 20,
-    exp: "2026-11-23",
-    lastMutation: "Restock +25 (Kemarin)",
-    status: "Aktif",
-  },
-];
-
-const INITIAL_PRODUCTS = Array.from({ length: 14 }, (_, i) => {
-  const id = `PRD-${String(i + 1).padStart(2, "0")}`;
-
-  if (i === 0) {
-    return {
-      id,
-      name: "Es Cincau",
-      price: 9000,
-      stock: 56,
-      exp: "2026-11-22",
-      lastMutation: "Terjual 161 (Hari Ini)",
-      status: "Aktif",
-    };
-  }
-
-  return {
-    id,
-    ...PRODUCT_TEMPLATES[(i - 1) % PRODUCT_TEMPLATES.length],
-  };
-});
-
-const INITIAL_LOGS = [
-  {
-    id: 1,
-    time: "Hari Ini, 08:30",
-    product: "PRD-01 - Es Cincau",
-    type: "Restock",
-    qty: "+50",
-    note: "Produksi pagi",
-  },
-  {
-    id: 2,
-    time: "Kemarin, 17:00",
-    product: "PRD-02 - Es Cincau Jumbo",
-    type: "Restock",
-    qty: "+30",
-    note: "Stok sore",
-  },
-];
+import SectionHeader from "../../components/HeaderHalaman";
+import TombolInput from "../../components/Admin/TombolInput";
+import FilterSearch from "../../components/FilterSearch";
+import Tabel, { Td } from "../../components/Tabel";
+import MutasiModal from "../../components/Admin/MutasiModal";
+import LogMutasiModal from "../../components/Admin/LogMutasiModal";
 
 const TABLE_HEADERS = [
   "ID",
@@ -91,9 +24,12 @@ const formatRupiah = (amount) =>
     minimumFractionDigits: 0,
   }).format(Number(amount) || 0);
 
-export default function Stok() {
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
-  const [mutationLogs, setMutationLogs] = useState(INITIAL_LOGS);
+export default function Stok({
+  products,
+  setProducts,
+  mutationLogs,
+  setMutationLogs,
+}) {
   const [mutasiModal, setMutasiModal] = useState({
     open: false,
     productId: "PRD-01",
@@ -151,6 +87,13 @@ export default function Stok() {
   const handleSaveMutasi = (form) => {
     const qtyNum = Number(form.qty) || 0;
     const delta = form.type === "restock" ? qtyNum : -qtyNum;
+    const selected = products.find((p) => p.id === form.productId);
+    if (!selected) return "Produk tidak ditemukan.";
+    if (qtyNum <= 0) return "Jumlah porsi harus lebih dari 0.";
+    if (selected.stock + delta < 0) {
+      return `Stok tidak mencukupi. Stok tersedia: ${selected.stock} porsi.`;
+    }
+
     const signLabel = delta >= 0 ? `+${delta}` : `${delta}`;
     const typeLabel =
       form.type === "restock"
@@ -159,14 +102,12 @@ export default function Stok() {
           ? "Kedaluwarsa"
           : "Penyesuaian";
 
-    const selected = products.find((p) => p.id === form.productId);
-
     setProducts((prev) =>
       prev.map((item) =>
         item.id === form.productId
           ? {
               ...item,
-              stock: Math.max(0, item.stock + delta),
+              stock: item.stock + delta,
               exp: form.type === "restock" ? form.exp : item.exp,
               lastMutation: `${typeLabel} ${signLabel} (Baru saja)`,
             }
@@ -189,6 +130,7 @@ export default function Stok() {
     }
 
     setMutasiModal({ open: false, productId: form.productId });
+    return "";
   };
 
   // style kolom status
@@ -214,7 +156,7 @@ export default function Stok() {
     <section className="space-y-6">
       <SectionHeader
         title="Manajemen Stok & Produk"
-        subtitle="Kelola harga jual, pantau batas kedaluwarsa, dan catat mutasi stok harian"
+        subtitle="Demo lokal: perubahan stok hanya dipertahankan selama sesi aplikasi dan belum disimpan ke backend."
       >
         <div className="flex flex-wrap items-center gap-3">
           <TombolInput

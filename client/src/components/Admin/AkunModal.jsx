@@ -7,7 +7,7 @@ export default function AkunModal({
   mode = "add", // 'add' | 'edit'
   initialData = null,
   existingAccounts = [],
-  adminCount = 1,
+  activeAdminCount = 0,
   onClose,
   onSave,
 }) {
@@ -24,7 +24,10 @@ export default function AkunModal({
   const [error, setError] = useState("");
 
   const isLastAdmin =
-    mode === "edit" && initialData?.role === "admin" && adminCount <= 1;
+    mode === "edit" &&
+    initialData?.role === "admin" &&
+    initialData?.status === "Aktif" &&
+    activeAdminCount <= 1;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -91,12 +94,13 @@ export default function AkunModal({
       return;
     }
 
-    onSave({
+    const saveError = onSave({
       ...form,
       name: form.name.trim(),
       username: cleanUsername,
       email: cleanEmail,
     });
+    if (saveError) setError(saveError);
   };
 
   return (
@@ -105,7 +109,7 @@ export default function AkunModal({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-[500px] p-6 sm:p-7 relative border border-border-main"
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-[500px] max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:p-7 relative border border-border-main"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">

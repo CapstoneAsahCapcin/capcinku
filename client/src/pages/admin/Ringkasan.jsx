@@ -1,5 +1,5 @@
 import { LuTriangleAlert, LuArrowRight } from "react-icons/lu";
-import HeaderHalaman from "../../HeaderHalaman";
+import HeaderHalaman from "../../components/HeaderHalaman";
 
 function KartuRingkasan({
   title,
