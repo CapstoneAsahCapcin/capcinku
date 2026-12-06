@@ -1,0 +1,95 @@
+// use prisma-8
+
+model User {
+  id        Int                @id @default(autoincrement())
+  email     String             @unique
+  password  String
+  name      String?
+  role      UserRole           @default(USER)
+  isActive  Boolean             @default(true)
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+}
+
+model Product {
+  id          Int       @id @default(autoincrement())
+  name        String
+  price       Float
+  stock       Int
+  createdAt   DateTime  @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+}
+
+model Transaction {
+  id          Int       @id @default(autoincrement())
+  factoryId   Int
+  userId      Int
+  totalPrice  Float
+  totalPayment Float
+  paymentMethod PaymentMethod
+  createdAt   DateTime  @default(now()) @onCreate(now())
+
+  user        User      @relation(fields: [userId], references: [id])
+}
+
+model TransactionDetail {
+  id            Int       @id @default(autoincrement())
+  transactionId Int
+  productId     Int
+  quantity      Int
+  price         Float
+  subtotal      Float
+  createdAt     DateTime  @default(now()) @onCreate(now())
+
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+  product       Product     @relation(fields: [productId], references: [id])
+}
+
+model StockHistory {
+  id          Int       @id @default(autoincrement())
+  productId   Int
+  stockBefore Int
+  stockAfter  Int
+  createdAt   DateTime  @default(now()) @onCreate(now())
+
+  product     Product   @relation(fields: [productId], references: [id])
+}
+
+model PredictionStock {
+  id          Int       @id @default(autoincrement())
+  productId   Int
+  targetDate DateTime
+  temperature Float
+  itsHoliday  Boolean
+  unairHoliday Boolean
+  predictedSales Float
+  restockRecommendation Int
+  aiSummary String
+  createdAt   DateTime  @default(now()) @onCreate(now())
+
+  product     Product   @relation(fields: [productId], references: [id])
+}
+
+model PredictionStockFeedback {
+  id          Int       @id @default(autoincrement())
+  predictionStockId Int
+  feedback    String
+  feedbackStatus
+  createdAt   DateTime  @default(now()) @onCreate(now())
+
+  predictionStock PredictionStock @relation(fields: [predictionStockId], references: [id])
+}
+
+enum FeedbackStatus {
+  
+}
+
+enum PaymentMethod {
+  CASH
+  CASHLESS
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
