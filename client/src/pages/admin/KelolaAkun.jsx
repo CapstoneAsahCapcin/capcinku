@@ -28,7 +28,35 @@ const TABLE_HEADERS = [
   "Aksi",
 ];
 
-export default function KelolaAkunTab({ accounts, setAccounts }) {
+const INITIAL_ACCOUNTS = Array.from({ length: 13 }, (_, i) => {
+  const isAdmin = i % 2 === 0 && i !== 12;
+  const num = String(Math.floor(i / 2) + 1).padStart(2, "0");
+
+  return isAdmin
+    ? {
+        id: `ADM-${num}`,
+        name: `Budi Hartono ${num}`,
+        role: "admin",
+        username: `admin.budi${num}`,
+        email: `budi${num}@capcinku.id`,
+        password: "admin123",
+        outlet: "Outlet UNAIR",
+        status: "Aktif",
+      }
+    : {
+        id: `KRY-${num}`,
+        name: `Siti Aminah ${num}`,
+        role: "karyawan",
+        username: `siti.aminah${num}`,
+        email: `siti.aminah${num}@capcinku.id`,
+        password: "kasir123",
+        outlet: "Outlet UNAIR",
+        status: "Aktif",
+      };
+});
+
+export default function KelolaAkun() {
+  const [accounts, setAccounts] = useState(INITIAL_ACCOUNTS);
   const [filterRole, setFilterRole] = useState("all");
   const [search, setSearch] = useState("");
   const [visiblePasswords, setVisiblePasswords] = useState({});

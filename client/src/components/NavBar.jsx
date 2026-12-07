@@ -12,25 +12,43 @@ import {
   LuZap,
   LuPackage,
 } from "react-icons/lu";
+import { NavLink } from "react-router-dom";
 
 const ADMIN_TABS = [
-  { id: "ringkasan", label: "Ringkasan & Keuangan", icon: LuChartColumn },
+  {
+    id: "ringkasan",
+    to: "/admin/ringkasan",
+    label: "Ringkasan & Keuangan",
+    icon: LuChartColumn,
+  },
   {
     id: "peramalan",
+    to: "/admin/peramalan",
     label: "Peramalan AI & Gemini",
     icon: LuZap,
   },
-  { id: "stok", label: "Manajemen Stok & Produk", icon: LuPackage },
-  { id: "kelola", label: "Kelola Akun", icon: LuUsers },
+  {
+    id: "stok",
+    to: "/admin/stok",
+    label: "Manajemen Stok & Produk",
+    icon: LuPackage,
+  },
+  { id: "kelola", to: "/admin/kelola", label: "Kelola Akun", icon: LuUsers },
 ];
 
 const KARYAWAN_BASE_TABS = [
-  { id: "kasir", label: "Kasir", icon: LuShoppingBag },
-  { id: "riwayat", label: "Riwayat Transaksi", icon: LuClipboardList },
+  { id: "kasir", to: "/karyawan/kasir", label: "Kasir", icon: LuShoppingBag },
+  {
+    id: "riwayat",
+    to: "/karyawan/riwayat",
+    label: "Riwayat Transaksi",
+    icon: LuClipboardList,
+  },
 ];
 
 const KARYAWAN_MAHIR_TAB = {
   id: "feedback",
+  to: "/karyawan/feedback",
   label: "Feedback Ramalan",
   icon: LuMessageSquare,
 };
@@ -43,7 +61,6 @@ export default function NavBar({
   isModeMahir = true,
   onToggleModeMahir,
   activeTab,
-  onTabChange,
   onLogout,
 }) {
   const isAdmin = role === "admin";
@@ -153,10 +170,9 @@ export default function NavBar({
               const isActive = activeTab === tab.id;
 
               return (
-                <button
+                <NavLink
                   key={tab.id}
-                  type="button"
-                  onClick={() => onTabChange(tab.id)}
+                  to={tab.to}
                   className={`flex items-center gap-2 py-3.5 px-1 text-sm whitespace-nowrap border-b-[3px] transition-all cursor-pointer ${
                     isActive
                       ? "font-bold text-brand-primary border-brand-primary"
@@ -172,7 +188,7 @@ export default function NavBar({
                       {tab.badge.text}
                     </span>
                   )}
-                </button>
+                </NavLink>
               );
             })}
           </div>
@@ -190,10 +206,9 @@ export default function NavBar({
             const isActive = activeTab === tab.id;
 
             return (
-              <button
+              <NavLink
                 key={tab.id}
-                type="button"
-                onClick={() => onTabChange(tab.id)}
+                to={tab.to}
                 title={tab.label}
                 aria-label={tab.label}
                 className="flex-1 flex items-center justify-center h-full cursor-pointer group"
@@ -210,7 +225,7 @@ export default function NavBar({
                     <span className="absolute top-2 right-3 w-2 h-2 rounded-full bg-brand-cta ring-2 ring-white" />
                   )}
                 </span>
-              </button>
+              </NavLink>
             );
           })}
         </div>
