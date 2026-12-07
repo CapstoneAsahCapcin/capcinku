@@ -1,87 +1,8 @@
 // use prisma-8
 
-model User {
-  id        Int                @id @default(autoincrement())
-  email     String             @unique
-  password  String
-  name      String?
-  role      UserRole           @default(USER)
-  isActive  Boolean             @default(true)
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
-}
-
-model Product {
-  id          Int       @id @default(autoincrement())
-  name        String
-  price       Float
-  stock       Int
-  createdAt   DateTime  @default(now()) @onCreate(now())
-  updatedAt   temporal.UpdatedAt
-}
-
-model Transaction {
-  id          Int       @id @default(autoincrement())
-  factoryId   Int
-  userId      Int
-  totalPrice  Float
-  totalPayment Float
-  paymentMethod PaymentMethod
-  createdAt   DateTime  @default(now()) @onCreate(now())
-
-  user        User      @relation(fields: [userId], references: [id])
-}
-
-model TransactionDetail {
-  id            Int       @id @default(autoincrement())
-  transactionId Int
-  productId     Int
-  quantity      Int
-  price         Float
-  subtotal      Float
-  createdAt     DateTime  @default(now()) @onCreate(now())
-
-  transaction   Transaction @relation(fields: [transactionId], references: [id])
-  product       Product     @relation(fields: [productId], references: [id])
-}
-
-model StockHistory {
-  id          Int       @id @default(autoincrement())
-  productId   Int
-  stockBefore Int
-  stockAfter  Int
-  createdAt   DateTime  @default(now()) @onCreate(now())
-
-  product     Product   @relation(fields: [productId], references: [id])
-}
-
-model PredictionStock {
-  id          Int       @id @default(autoincrement())
-  productId   Int
-  targetDate DateTime
-  temperature Float
-  itsHoliday  Boolean
-  unairHoliday Boolean
-  predictedSales Float
-  restockRecommendation Int
-  aiSummary String
-  createdAt   DateTime  @default(now()) @onCreate(now())
-
-  product     Product   @relation(fields: [productId], references: [id])
-}
-
-model PredictionStockFeedback {
-  id          Int       @id @default(autoincrement())
-  predictionStockId Int
-  feedback    String
-  feedbackStatus
-  createdAt   DateTime  @default(now()) @onCreate(now())
-
-  predictionStock PredictionStock @relation(fields: [predictionStockId], references: [id])
-}
-
-enum FeedbackStatus {
-  
+enum UserRole {
+  ADMIN
+  USER
 }
 
 enum PaymentMethod {
@@ -89,7 +10,236 @@ enum PaymentMethod {
   CASHLESS
 }
 
-enum UserRole {
-  USER
-  ADMIN
+enum TransactionStatus {
+  COMPLETED
+  CANCELLED
 }
+
+enum StockMovementType {
+  RESTOCK
+  SALE
+  ADJUSTMENT
+  WASTE
+}
+
+enum FeedbackStatus {
+  SESUAI
+  TIDAK_SESUAI
+}
+
+
+model User {
+  id                  Int      @id @default(autoincrement())
+  email               String   @unique
+  password            String
+  name                String?
+  role                UserRole @default(USER)
+  isActive            Boolean  @default(true)
+  advancedModeEnabled Boolean  @default(false)
+
+  transactions  Transaction[]
+  stockMovements StockMovement[]
+  feedbacks     PredictionStockFeedback[]
+  refreshTokens RefreshToken[]
+
+  createdAt DateTime @default(now())
+  updatedAt temporal.UpdatedAt
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique
+  userId    Int
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+
+model Product {
+  id        Int      @id @default(autoincrement())
+  name      String
+  price     Decimal
+  isActive  Boolean  @default(true)
+
+  recipes           ProductRecipe[]
+  transactionDetails TransactionDetail[]
+  salesForecasts    ProductSalesForecast[]
+
+  createdAt DateTime @default(now())
+  updatedAt temporal.UpdatedAt
+}
+
+
+model InventoryItem {
+  id         Int      @id @default(autoincrement())
+  name       String
+  unit       String
+  stock      Decimal  @default(0)
+  shelfLifeDays Int?
+
+  recipes          ProductRecipe[]
+  stockMovements   StockMovement[]
+  stockForecasts   IngredientStockForecast[]
+
+  createdAt DateTime @default(now())
+  updatedAt temporal.UpdatedAt
+}
+
+
+model ProductRecipe {
+  id              Int     @id @default(autoincrement())
+  productId       Int
+  inventoryItemId Int
+  quantity        Decimal
+
+  product       Product       @relation(fields: [productId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt temporal.UpdatedAt
+
+  @@unique([productId, inventoryItemId])
+}
+
+
+model Transaction {
+  id              Int               @id @default(autoincrement())
+  transactionNumber String          @unique
+  userId          Int
+  totalPrice      Decimal
+  amountPaid      Decimal
+  changeAmount    Decimal           @default(0)
+  paymentMethod   PaymentMethod
+  status          TransactionStatus @default(COMPLETED)
+
+  user    User                @relation(fields: [userId], references: [id])
+  details TransactionDetail[]
+  stockMovements StockMovement[]
+
+  createdAt DateTime @default(now())
+}
+
+
+model TransactionDetail {
+  id            Int     @id @default(autoincrement())
+  transactionId Int
+  productId     Int
+  quantity      Int
+  price         Decimal
+  subtotal      Decimal
+
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  product     Product     @relation(fields: [productId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([transactionId])
+  @@index([productId])
+}
+
+
+model StockMovement {
+  id              Int               @id @default(autoincrement())
+  inventoryItemId Int
+  userId          Int
+  transactionId   Int?
+  type            StockMovementType
+  quantity        Decimal
+  stockBefore     Decimal
+  stockAfter      Decimal
+  notes           String?
+
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  user          User          @relation(fields: [userId], references: [id])
+  transaction   Transaction?  @relation(fields: [transactionId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([inventoryItemId, createdAt])
+  @@index([transactionId])
+}
+
+
+model DailyForecast {
+  id        Int      @id @default(autoincrement())
+  targetDate DateTime @unique
+
+  // Weather Information
+  temperature     Decimal?
+  rainfall        Decimal?
+  weatherCondition String?
+
+  // Academic Information
+  isItsHoliday Boolean @default(false)
+  isUnairHoliday    Boolean @default(false)
+  academicActivityLevel Int?
+
+  // Forecast Metadata
+  modelVersion String?
+  aiSummary    String?
+  generatedAt  DateTime @default(now())
+
+  productForecasts   ProductSalesForecast[]
+  ingredientForecasts IngredientStockForecast[]
+  feedbacks          PredictionStockFeedback[]
+
+  createdAt DateTime @default(now())
+  updatedAt temporal.UpdatedAt
+}
+
+
+model ProductSalesForecast {
+  id             Int      @id @default(autoincrement())
+  dailyForecastId Int
+  productId      Int
+  predictedSales Decimal
+
+  dailyForecast DailyForecast @relation(fields: [dailyForecastId], references: [id])
+  product       Product       @relation(fields: [productId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([dailyForecastId, productId])
+}
+
+
+model IngredientStockForecast {
+  id              Int      @id @default(autoincrement())
+  dailyForecastId Int
+  inventoryItemId Int
+
+  currentStock        Decimal
+  predictedRequiredQty Decimal
+  recommendedRestockQty Decimal
+
+  dailyForecast DailyForecast @relation(fields: [dailyForecastId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([dailyForecastId, inventoryItemId])
+}
+
+
+model PredictionStockFeedback {
+  id              Int            @id @default(autoincrement())
+  userId          Int
+  dailyForecastId Int
+  feedbackStatus  FeedbackStatus
+  comment         String?
+
+  user          User          @relation(fields: [userId], references: [id])
+  dailyForecast DailyForecast @relation(fields: [dailyForecastId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, dailyForecastId])
+  @@index([dailyForecastId])
+}
+
