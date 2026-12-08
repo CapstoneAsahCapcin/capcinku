@@ -22,4 +22,74 @@ test('exposes authentication endpoints in the OpenAPI document', async (t) => {
   assert.ok(specification.paths['/api/auth/logout']?.post)
   assert.ok(specification.paths['/api/auth/me']?.get)
   assert.ok(specification.components.securitySchemes.refreshCookie)
+
+  const { schemas } = specification.components
+  assert.equal(
+    specification.paths['/api/auth/register'].post.requestBody.content[
+      'application/json'
+    ].schema.$ref,
+    '#/components/schemas/RegisterRequest',
+  )
+  assert.deepEqual(Object.keys(schemas.RegisterRequest.properties), [
+    'name',
+    'email',
+    'password',
+  ])
+  assert.deepEqual(schemas.RegisterRequest.required, ['email', 'password'])
+  assert.equal(schemas.RegisterRequest.properties.name.nullable, true)
+  assert.equal(schemas.RegisterRequest.properties.password.minLength, 8)
+  assert.equal(schemas.RegisterRequest.properties.password.maxLength, 128)
+  assert.deepEqual(schemas.LoginRequest.required, ['email', 'password'])
+  assert.deepEqual(schemas.EmailRequest.required, ['email'])
+  assert.deepEqual(Object.keys(schemas.AuthUser.properties), [
+    'id',
+    'email',
+    'name',
+    'role',
+    'advancedModeEnabled',
+  ])
+  assert.deepEqual(schemas.AuthUser.required, [
+    'id',
+    'email',
+    'name',
+    'role',
+    'advancedModeEnabled',
+  ])
+  assert.deepEqual(schemas.AuthUser.properties.role.enum, ['admin', 'employee'])
+  assert.deepEqual(Object.keys(schemas.AuthSession.properties), [
+    'accessToken',
+    'tokenType',
+    'expiresIn',
+    'user',
+  ])
+  assert.equal(
+    schemas.AuthSession.properties.user.$ref,
+    '#/components/schemas/AuthUser',
+  )
+
+  const sessionResponses = [
+    specification.paths['/api/auth/register'].post.responses['201'],
+    specification.paths['/api/auth/login'].post.responses['200'],
+    specification.paths['/api/auth/login-admin'].post.responses['200'],
+    specification.paths['/api/auth/refresh'].post.responses['200'],
+  ]
+  for (const response of sessionResponses) {
+    assert.equal(
+      response.content['application/json'].schema.$ref,
+      '#/components/schemas/AuthSession',
+    )
+  }
+
+  assert.deepEqual(
+    specification.paths['/api/auth/forgot-password'].post.responses[
+      '202'
+    ].content['application/json'].schema,
+    { $ref: '#/components/schemas/ForgotPasswordResponse' },
+  )
+  assert.deepEqual(
+    specification.paths['/api/auth/me'].get.responses['200'].content[
+      'application/json'
+    ].schema.required,
+    ['user'],
+  )
 })

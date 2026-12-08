@@ -43,6 +43,12 @@ function createAuthController(authService) {
       return res.status(204).end()
     },
 
+    changeUserPassword: async (req, res) => {
+      const { newPassword } = req.body
+      await authService.changeUserPassword(req.user.id, newPassword)
+      return res.status(204).end()
+    },
+
     me: (req, res) => res.status(200).json({ user: req.user }),
   }
 }

@@ -4,21 +4,14 @@ import cors from 'cors'
 import express from 'express'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import Joi from 'joi'
 import { Scalar } from '@scalar/express-api-reference'
 import swaggerJsdoc from 'swagger-jsdoc'
 import createAuthRouter from './src/routes/auth.routes.js'
 import errorHandler from './src/middlewares/errorHandler.js'
+import configureOpenApiDoc from './src/config/openApi.js'
 
 const app = express()
 const port = process.env.PORT || 3000
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-
-const submissionSchema = Joi.object({
-  name: Joi.string().trim().min(1).max(100).required(),
-  email: Joi.string().trim().email({ tlds: { allow: false } }).required(),
-  message: Joi.string().trim().min(10).max(500).required(),
-})
 
 app.use(
   cors({
@@ -29,30 +22,7 @@ app.use(
 app.use(express.json())
 app.use('/api/auth', createAuthRouter())
 
-const options = {
-  definition: {
-    openapi: '3.0.0',
-    info: {
-      title: 'Capcinku API',
-      version: '1.0.0',
-    },
-    components: {
-      securitySchemes: {
-        bearerAuth: {
-          type: 'http',
-          scheme: 'bearer',
-          bearerFormat: 'JWT',
-        },
-        refreshCookie: {
-          type: 'apiKey',
-          in: 'cookie',
-          name: 'capcinku_refresh',
-        },
-      },
-    },
-  },
-  apis: [path.join(__dirname, 'src/routes/**/*.js')],
-}
+const options = configureOpenApiDoc()
 
 const openapiSpecification = swaggerJsdoc(options);
 app.get('/openapi.json', (_req, res) => {
@@ -82,3 +52,4 @@ if (
 }
 
 export { app }
+

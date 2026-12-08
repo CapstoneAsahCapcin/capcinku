@@ -203,6 +203,15 @@ function createAuthService({ getDb, getAccessSecret, getRefreshSecret }) {
       })
     },
 
+    async changeUserPassword(userId, newPassword) {
+      
+      const passwordHash = await hashPassword(newPassword)
+      const db = await getDb()
+      await db.orm.public.User
+        .where({ id: userId })
+        .update({ password: passwordHash })
+    },
+
     async acknowledgePasswordResetRequest() {
       return {
         message:

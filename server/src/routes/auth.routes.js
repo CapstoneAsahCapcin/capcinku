@@ -60,8 +60,16 @@ function createAuthRouter(options = {}) {
    *               $ref: '#/components/schemas/AuthSession'
    *       400:
    *         description: Data pendaftaran tidak valid.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ValidationErrorResponse'
    *       409:
    *         description: Email sudah terdaftar.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.post('/register', validate(registerSchema), controller.register)
 
@@ -90,8 +98,16 @@ function createAuthRouter(options = {}) {
    *               $ref: '#/components/schemas/AuthSession'
    *       400:
    *         description: Data masuk tidak valid.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ValidationErrorResponse'
    *       401:
    *         description: Email atau kata sandi salah.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.post('/login', validate(loginSchema), controller.login)
 
@@ -120,8 +136,16 @@ function createAuthRouter(options = {}) {
    *               $ref: '#/components/schemas/AuthSession'
    *       400:
    *         description: Data masuk tidak valid.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ValidationErrorResponse'
    *       401:
    *         description: Kredensial admin tidak valid.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.post('/login-admin', validate(loginSchema), controller.loginAdmin)
 
@@ -140,8 +164,16 @@ function createAuthRouter(options = {}) {
    *     responses:
    *       202:
    *         description: Respons generik; pengiriman email belum dikonfigurasi.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ForgotPasswordResponse'
    *       400:
    *         description: Email tidak valid.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ValidationErrorResponse'
    */
   router.post('/forgot-password', validate(forgotPasswordSchema), controller.forgotPassword)
 
@@ -167,6 +199,10 @@ function createAuthRouter(options = {}) {
    *               $ref: '#/components/schemas/AuthSession'
    *       401:
    *         description: Refresh token tidak valid, kedaluwarsa, atau sudah digunakan.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.post('/refresh', controller.refresh)
 
@@ -187,6 +223,21 @@ function createAuthRouter(options = {}) {
 
   /**
    * @openapi
+   * /api/auth/change-password:
+   *   post:
+   *     summary: Mengubah kata sandi pengguna
+   *     description: Mengubah kata sandi pengguna yang sedang login.
+   *     tags: [Autentikasi]
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       204:
+   *         description: Kata sandi berhasil diubah.
+   */
+  router.post('/change-password', controller.changeUserPassword)
+
+  /**
+   * @openapi
    * /api/auth/me:
    *   get:
    *     summary: Mendapatkan profil pengguna saat ini
@@ -203,8 +254,13 @@ function createAuthRouter(options = {}) {
    *               properties:
    *                 user:
    *                   $ref: '#/components/schemas/AuthUser'
+   *               required: [user]
    *       401:
    *         description: Access token tidak valid atau kedaluwarsa.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.get(
     '/me',
