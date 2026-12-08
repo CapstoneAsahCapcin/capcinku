@@ -53,28 +53,34 @@ function createAuthService({ getDb, getAccessSecret, getRefreshSecret }) {
 
   async function loginWithRole({ email, password }, requiredRole) {
     const secrets = getAuthSecrets()
-    const user = await findByEmail(email)
-    if (!user || !user.isActive) {
-      throw new AppError('Invalid email or password', 401)
-    }
+    const db = await getDb()
 
-    const passwordIsValid = await verifyPassword(password, user.password)
-    if (!passwordIsValid || user.role !== requiredRole) {
-      throw new AppError('Invalid email or password', 401)
-    }
+    return db.transaction(async (tx) => {
+      const user = await tx.orm.public.User
+        .where({ email })
+        .forNoKeyUpdate()
+        .first()
+      if (!user || !user.isActive) {
+        throw new AppError('Invalid email or password', 401)
+      }
 
-    return createSession(user, undefined, secrets)
+      const passwordIsValid = await verifyPassword(password, user.password)
+      if (!passwordIsValid || user.role !== requiredRole) {
+        throw new AppError('Invalid email or password', 401)
+      }
+
+      return createSession(user, tx, secrets)
+    })
   }
 
-  async function createSession(user, client, secrets) {
-    const db = client || (await getDb())
+  async function createSession(user, tx, secrets) {
     const accessToken = signAccessToken(user.id, secrets.access)
     const { token: refreshToken, expiresAt } = signRefreshToken(
       user.id,
       secrets.refresh,
     )
 
-    await db.orm.public.RefreshToken.create({
+    await tx.orm.public.RefreshToken.create({
       tokenHash: hashRefreshToken(refreshToken),
       userId: user.id,
       expiresAt,
@@ -102,23 +108,26 @@ function createAuthService({ getDb, getAccessSecret, getRefreshSecret }) {
 
       const passwordHash = await hashPassword(password)
       const db = await getDb()
-      let user
-      try {
-        user = await db.orm.public.User.create({
-          email,
-          password: passwordHash,
-          name: name ?? null,
-          role: 'USER',
-          isActive: true,
-        })
-      } catch (error) {
-        if (await findByEmail(email)) {
-          throw new AppError('An account with this email already exists', 409)
-        }
-        throw error
-      }
 
-      return createSession(user, db, secrets)
+      return db.transaction(async (tx) => {
+        let user
+        try {
+          user = await tx.orm.public.User.create({
+            email,
+            password: passwordHash,
+            name: name ?? null,
+            role: 'USER',
+            isActive: true,
+          })
+        } catch (error) {
+          if (await findByEmail(email)) {
+            throw new AppError('An account with this email already exists', 409)
+          }
+          throw error
+        }
+
+        return createSession(user, tx, secrets)
+      })
     },
 
     login: (credentials) => loginWithRole(credentials, 'USER'),
@@ -145,6 +154,14 @@ function createAuthService({ getDb, getAccessSecret, getRefreshSecret }) {
       const db = await getDb()
 
       const result = await db.transaction(async (tx) => {
+        const user = await tx.orm.public.User
+          .where({ id })
+          .forNoKeyUpdate()
+          .first()
+        if (!user || !user.isActive) {
+          return { invalid: true }
+        }
+
         const storedToken = await tx.orm.public.RefreshToken
           .where({ tokenHash })
           .forUpdate()
@@ -162,11 +179,6 @@ function createAuthService({ getDb, getAccessSecret, getRefreshSecret }) {
         }
 
         if (new Date(storedToken.expiresAt).getTime() <= Date.now()) {
-          return { invalid: true }
-        }
-
-        const user = await tx.orm.public.User.first({ id })
-        if (!user || !user.isActive) {
           return { invalid: true }
         }
 
@@ -204,12 +216,26 @@ function createAuthService({ getDb, getAccessSecret, getRefreshSecret }) {
     },
 
     async changeUserPassword(userId, newPassword) {
-      
       const passwordHash = await hashPassword(newPassword)
       const db = await getDb()
-      await db.orm.public.User
-        .where({ id: userId })
-        .update({ password: passwordHash })
+
+      await db.transaction(async (tx) => {
+        const user = await tx.orm.public.User
+          .where({ id: userId })
+          .forNoKeyUpdate()
+          .first()
+
+        if (!user || !user.isActive) {
+          throw new AppError('Invalid or expired access token', 401)
+        }
+
+        await tx.orm.public.User
+          .where({ id: userId })
+          .update({ password: passwordHash })
+        await tx.orm.public.RefreshToken
+          .where({ userId, revokedAt: null })
+          .update({ revokedAt: new Date() })
+      })
     },
 
     async acknowledgePasswordResetRequest() {

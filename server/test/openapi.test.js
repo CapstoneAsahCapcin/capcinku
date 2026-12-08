@@ -20,7 +20,7 @@ test('exposes authentication endpoints in the OpenAPI document', async (t) => {
   assert.ok(specification.paths['/api/auth/forgot-password']?.post)
   assert.ok(specification.paths['/api/auth/refresh']?.post)
   assert.ok(specification.paths['/api/auth/logout']?.post)
-  assert.ok(specification.paths['/api/auth/change-password']?.post)
+  assert.ok(specification.paths['/api/auth/change-password']?.put)
   assert.ok(specification.paths['/api/auth/me']?.get)
   assert.ok(specification.components.securitySchemes.refreshCookie)
 
@@ -95,13 +95,13 @@ test('exposes authentication endpoints in the OpenAPI document', async (t) => {
     ['user'],
   )
   assert.equal(
-    specification.paths['/api/auth/change-password'].post.requestBody.content[
+    specification.paths['/api/auth/change-password'].put.requestBody.content[
       'application/json'
     ].schema.$ref,
     '#/components/schemas/ChangeUserPasswordRequest',
   )
   assert.deepEqual(
-    specification.paths['/api/auth/change-password'].post.security,
+    specification.paths['/api/auth/change-password'].put.security,
     [{ bearerAuth: [] }],
   )
 })

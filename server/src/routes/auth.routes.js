@@ -225,7 +225,7 @@ function createAuthRouter(options = {}) {
   /**
    * @openapi
    * /api/auth/change-password:
-   *   post:
+   *   put:
    *     summary: Mengubah kata sandi pengguna
    *     description: Mengubah kata sandi pengguna yang sedang login.
    *     tags: [Autentikasi]
@@ -239,7 +239,11 @@ function createAuthRouter(options = {}) {
    *             $ref: '#/components/schemas/ChangeUserPasswordRequest'
    *     responses:
    *       204:
-   *         description: Kata sandi berhasil diubah.
+   *         description: Kata sandi diubah, semua sesi refresh dicabut, dan cookie dihapus.
+   *         headers:
+   *           Set-Cookie:
+   *             schema:
+   *               type: string
    *       400:
    *         description: Kata sandi baru tidak valid.
    *         content:
@@ -247,7 +251,7 @@ function createAuthRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/ValidationErrorResponse'
    *       401:
-   *         description: Access token tidak valid atau tidak diberikan.
+   *         description: Access token tidak ada atau tidak valid.
    *         content:
    *           application/json:
    *             schema:
@@ -259,7 +263,7 @@ function createAuthRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/ErrorResponse'
    */
-  router.post(
+  router.put(
     '/change-password',
     authenticate(authService.authenticateAccessToken),
     authorize([ROLES.ADMIN]),

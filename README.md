@@ -1,33 +1,50 @@
-# capcinku
+# Capcinku
 
-Minimal fullstack setup with:
-- **Frontend:** React + Vite + Tailwind CSS (`/client`)
-- **Backend:** Express + Joi (`/server`)
+Aplikasi full-stack dengan:
+- **Frontend:** React + Vite (`client/`)
+- **Backend:** Express + Joi (`server/`)
 
-## Run locally
+## Menjalankan Secara Lokal
 
-### 1) Start backend
+### Prasyarat
+
+- Node.js dan npm
+- PostgreSQL 15 atau lebih baru
+- Database PostgreSQL yang dapat diakses melalui connection string
+
+### 1. Siapkan dan jalankan backend
+
+Salin berkas konfigurasi contoh, lalu isi `DATABASE_URL` di `server/.env` dengan connection string database PostgreSQL:
 
 ```bash
-cd /home/runner/work/capcinku/capcinku/server
+cd server
+cp .env.example .env
+```
+
+Setelah mengisi konfigurasi database dan secret autentikasi di `.env`, jalankan:
+
+```bash
+npm install
+npx prisma db init
+npm run dev
+```
+
+Perintah `npx prisma db init` menerapkan kontrak pada `src/prisma/contract.prisma` ke database dan membuat tabel beserta struktur database yang diperlukan.
+
+Backend berjalan di `http://localhost:3000`.
+
+### 2. Siapkan dan jalankan frontend
+
+```bash
+cd client
 npm install
 npm run dev
 ```
 
-Backend runs on `http://localhost:3000`.
-
-### 2) Start frontend
-
-```bash
-cd /home/runner/work/capcinku/capcinku/client
-npm install
-npm run dev
-```
-
-Frontend runs on `http://localhost:5173` and proxies `/api/*` calls to the backend.
+Frontend berjalan di `http://localhost:5173` dan meneruskan permintaan `/api/*` ke backend.
 
 ## Referensi Contract API
-Pergi ke URL `http:localhost:3000/references/` disana terdapat dokumentasi dan tempat testing API
+Pergi ke URL `http:localhost:3000/reference/` disana terdapat dokumentasi dan tempat testing API
 
 ## Autentikasi
 

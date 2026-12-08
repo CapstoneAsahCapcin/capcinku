@@ -13,11 +13,14 @@ const ACCESS_TEST_SECRET =
 const REFRESH_TEST_SECRET =
   'another-secret-with-at-least-sixty-four-characters-for-hs512-validation'
 
-async function createTestApi() {
+async function createTestApi({
+  failRefreshTokenCreate = false,
+  failRefreshTokenUpdate = false,
+} = {}) {
   const users = []
   const refreshTokens = []
 
-  function makeModel(records) {
+  function makeModel(records, { failCreate = false, failUpdate = false } = {}) {
     return {
       where(criteria) {
         const matches = () =>
@@ -27,7 +30,12 @@ async function createTestApi() {
         const query = {
           first: async () => matches()[0] || null,
           forUpdate: () => query,
+          forNoKeyUpdate: () => query,
           update: async (data) => {
+            if (failUpdate) {
+              throw new Error('Simulated refresh-token update failure')
+            }
+
             for (const record of matches()) Object.assign(record, data)
           },
         }
@@ -36,6 +44,8 @@ async function createTestApi() {
 
       first: async ({ id }) => records.find((record) => record.id === id) || null,
       create: async (data) => {
+        if (failCreate) throw new Error('Simulated refresh-token insert failure')
+
         const record = {
           id: records.length + 1,
           advancedModeEnabled: false,
@@ -52,10 +62,24 @@ async function createTestApi() {
     orm: {
       public: {
         User: makeModel(users),
-        RefreshToken: makeModel(refreshTokens),
+        RefreshToken: makeModel(refreshTokens, {
+          failCreate: failRefreshTokenCreate,
+          failUpdate: failRefreshTokenUpdate,
+        }),
       },
     },
-    transaction: async (callback) => callback(db),
+    transaction: async (callback) => {
+      const usersBefore = users.map((user) => ({ ...user }))
+      const refreshTokensBefore = refreshTokens.map((token) => ({ ...token }))
+
+      try {
+        return await callback(db)
+      } catch (error) {
+        users.splice(0, users.length, ...usersBefore)
+        refreshTokens.splice(0, refreshTokens.length, ...refreshTokensBefore)
+        throw error
+      }
+    },
   }
   const app = express()
 
@@ -279,6 +303,24 @@ test('rejects invalid registration input before accessing the database', async (
   assert.equal(api.users.length, 0)
 })
 
+test('rolls back a new account when its initial refresh token cannot be created', async (t) => {
+  const api = await createTestApi({ failRefreshTokenCreate: true })
+  t.after(() => new Promise((resolve) => api.server.close(resolve)))
+
+  const response = await fetch(`${api.baseUrl}/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'atomic@example.com',
+      password: 'valid-password',
+    }),
+  })
+
+  assert.equal(response.status, 500)
+  assert.equal(api.users.length, 0)
+  assert.equal(api.refreshTokens.length, 0)
+})
+
 test('only admins can change their password', async (t) => {
   const api = await createTestApi()
   t.after(() => new Promise((resolve) => api.server.close(resolve)))
@@ -306,27 +348,102 @@ test('only admins can change their password', async (t) => {
     },
   )
 
-  const changePassword = (id, newPassword) =>
-    fetch(`${api.baseUrl}/change-password`, {
+  const adminLogin = async () => {
+    const response = await fetch(`${api.baseUrl}/login-admin`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'admin@example.com',
+        password: 'initial-admin-password',
+      }),
+    })
+    assert.equal(response.status, 200)
+    return refreshCookie(response)
+  }
+  const firstAdminCookie = await adminLogin()
+  const secondAdminCookie = await adminLogin()
+
+  const changePassword = (id, body) =>
+    fetch(`${api.baseUrl}/change-password`, {
+      method: 'PUT',
       headers: {
         Authorization: `Bearer ${signAccessToken(id, ACCESS_TEST_SECRET)}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ newPassword }),
+      body: JSON.stringify(body),
     })
 
-  const userAttempt = await changePassword(1, 'replacement-user-password')
+  const userAttempt = await changePassword(1, {
+    newPassword: 'replacement-user-password',
+  })
   assert.equal(userAttempt.status, 403)
   assert.equal(api.users[0].password, userPasswordHash)
 
-  const adminAttempt = await changePassword(2, 'replacement-admin-password')
+  const adminAttempt = await changePassword(2, {
+    newPassword: 'replacement-admin-password',
+  })
   assert.equal(adminAttempt.status, 204)
+  assert.match(adminAttempt.headers.get('set-cookie'), /Expires=Thu, 01 Jan 1970/i)
   assert.notEqual(api.users[1].password, adminPasswordHash)
   assert.equal(
     await verifyPassword('replacement-admin-password', api.users[1].password),
     true,
   )
+  assert.equal(
+    api.refreshTokens.filter(
+      (token) => token.userId === 2 && !token.revokedAt,
+    ).length,
+    0,
+  )
+
+  for (const cookie of [firstAdminCookie, secondAdminCookie]) {
+    const refresh = await fetch(`${api.baseUrl}/refresh`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+    })
+    assert.equal(refresh.status, 401)
+  }
+})
+
+test('rolls back password changes if refresh-token revocation fails', async (t) => {
+  const api = await createTestApi({ failRefreshTokenUpdate: true })
+  t.after(() => new Promise((resolve) => api.server.close(resolve)))
+
+  const passwordHash = await hashPassword('initial-admin-password')
+  api.users.push({
+    id: 1,
+    email: 'admin@example.com',
+    name: 'Admin',
+    password: passwordHash,
+    role: 'ADMIN',
+    isActive: true,
+    advancedModeEnabled: false,
+  })
+  api.refreshTokens.push({
+    id: 1,
+    userId: 1,
+    tokenHash: 'stored-refresh-token-hash',
+    expiresAt: new Date(Date.now() + 60_000),
+    revokedAt: null,
+  })
+
+  const response = await fetch(`${api.baseUrl}/change-password`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${signAccessToken(1, ACCESS_TEST_SECRET)}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      newPassword: 'replacement-admin-password',
+    }),
+  })
+
+  assert.equal(response.status, 500)
+  assert.equal(
+    await verifyPassword('initial-admin-password', api.users[0].password),
+    true,
+  )
+  assert.equal(api.refreshTokens[0].revokedAt, null)
 })
 
 test('rejects password hashes that are not Argon2id', async (t) => {
