@@ -44,9 +44,8 @@ function createAuthController(authService) {
     },
 
     changeUserPassword: async (req, res) => {
-      const { newPassword } = req.body
-      await authService.changeUserPassword(req.user.id, newPassword)
-      clearRefreshCookie(res)
+      const { userId, newPassword } = req.body
+      await authService.changeUserPassword(userId, newPassword)
       return res.status(204).end()
     },
 

@@ -42,7 +42,11 @@ test('exposes authentication endpoints in the OpenAPI document', async (t) => {
   assert.equal(schemas.RegisterRequest.properties.password.maxLength, 128)
   assert.deepEqual(schemas.LoginRequest.required, ['email', 'password'])
   assert.deepEqual(schemas.EmailRequest.required, ['email'])
-  assert.deepEqual(schemas.ChangeUserPasswordRequest.required, ['newPassword'])
+  assert.deepEqual(schemas.ChangeUserPasswordRequest.required, [
+    'userId',
+    'newPassword',
+  ])
+  assert.equal(schemas.ChangeUserPasswordRequest.properties.userId.type, 'integer')
   assert.deepEqual(Object.keys(schemas.AuthUser.properties), [
     'id',
     'email',
@@ -99,6 +103,11 @@ test('exposes authentication endpoints in the OpenAPI document', async (t) => {
       'application/json'
     ].schema.$ref,
     '#/components/schemas/ChangeUserPasswordRequest',
+  )
+  assert.equal(
+    specification.paths['/api/auth/change-password'].put.responses['404']
+      .description,
+    'Akun pegawai dengan userId tersebut tidak ditemukan.',
   )
   assert.deepEqual(
     specification.paths['/api/auth/change-password'].put.security,

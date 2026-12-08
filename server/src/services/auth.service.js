@@ -221,16 +221,16 @@ function createAuthService({ getDb, getAccessSecret, getRefreshSecret }) {
 
       await db.transaction(async (tx) => {
         const user = await tx.orm.public.User
-          .where({ id: userId })
+          .where({ id: userId, role: 'USER' })
           .forNoKeyUpdate()
           .first()
 
-        if (!user || !user.isActive) {
-          throw new AppError('Invalid or expired access token', 401)
+        if (!user) {
+          throw new AppError('Employee account not found', 404)
         }
 
         await tx.orm.public.User
-          .where({ id: userId })
+          .where({ id: userId, role: 'USER' })
           .update({ password: passwordHash })
         await tx.orm.public.RefreshToken
           .where({ userId, revokedAt: null })

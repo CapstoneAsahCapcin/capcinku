@@ -321,7 +321,7 @@ test('rolls back a new account when its initial refresh token cannot be created'
   assert.equal(api.refreshTokens.length, 0)
 })
 
-test('only admins can change their password', async (t) => {
+test('admins can change employee passwords and revoke employee sessions', async (t) => {
   const api = await createTestApi()
   t.after(() => new Promise((resolve) => api.server.close(resolve)))
 
@@ -348,61 +348,96 @@ test('only admins can change their password', async (t) => {
     },
   )
 
-  const adminLogin = async () => {
-    const response = await fetch(`${api.baseUrl}/login-admin`, {
+  const login = async (endpoint, email, password) => {
+    const response = await fetch(`${api.baseUrl}${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    assert.equal(response.status, 200)
+    return refreshCookie(response)
+  }
+  const adminCookie = await login(
+    '/login-admin',
+    'admin@example.com',
+    'initial-admin-password',
+  )
+
+  const employeeLogin = async () => {
+    const response = await fetch(`${api.baseUrl}/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: 'admin@example.com',
-        password: 'initial-admin-password',
+        email: 'user@example.com',
+        password: 'initial-user-password',
       }),
     })
     assert.equal(response.status, 200)
     return refreshCookie(response)
   }
-  const firstAdminCookie = await adminLogin()
-  const secondAdminCookie = await adminLogin()
+  const employeeCookies = [await employeeLogin(), await employeeLogin()]
 
-  const changePassword = (id, body) =>
+  const changePassword = (requesterId, body) =>
     fetch(`${api.baseUrl}/change-password`, {
       method: 'PUT',
       headers: {
-        Authorization: `Bearer ${signAccessToken(id, ACCESS_TEST_SECRET)}`,
+        Authorization: `Bearer ${signAccessToken(requesterId, ACCESS_TEST_SECRET)}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
     })
 
-  const userAttempt = await changePassword(1, {
+  const employeeAttempt = await changePassword(1, {
+    userId: 1,
     newPassword: 'replacement-user-password',
   })
-  assert.equal(userAttempt.status, 403)
+  assert.equal(employeeAttempt.status, 403)
   assert.equal(api.users[0].password, userPasswordHash)
 
-  const adminAttempt = await changePassword(2, {
+  const adminTargetAttempt = await changePassword(2, {
+    userId: 2,
     newPassword: 'replacement-admin-password',
   })
+  assert.equal(adminTargetAttempt.status, 404)
+  assert.equal(api.users[1].password, adminPasswordHash)
+
+  const missingTarget = await changePassword(2, {
+    userId: 999,
+    newPassword: 'replacement-user-password',
+  })
+  assert.equal(missingTarget.status, 404)
+
+  const adminAttempt = await changePassword(2, {
+    userId: 1,
+    newPassword: 'replacement-user-password',
+  })
   assert.equal(adminAttempt.status, 204)
-  assert.match(adminAttempt.headers.get('set-cookie'), /Expires=Thu, 01 Jan 1970/i)
-  assert.notEqual(api.users[1].password, adminPasswordHash)
+  assert.equal(adminAttempt.headers.get('set-cookie'), null)
+  assert.notEqual(api.users[0].password, userPasswordHash)
   assert.equal(
-    await verifyPassword('replacement-admin-password', api.users[1].password),
+    await verifyPassword('replacement-user-password', api.users[0].password),
     true,
   )
   assert.equal(
     api.refreshTokens.filter(
-      (token) => token.userId === 2 && !token.revokedAt,
+      (token) => token.userId === 1 && !token.revokedAt,
     ).length,
     0,
   )
 
-  for (const cookie of [firstAdminCookie, secondAdminCookie]) {
+  for (const cookie of employeeCookies) {
     const refresh = await fetch(`${api.baseUrl}/refresh`, {
       method: 'POST',
       headers: { Cookie: cookie },
     })
     assert.equal(refresh.status, 401)
   }
+
+  const adminRefresh = await fetch(`${api.baseUrl}/refresh`, {
+    method: 'POST',
+    headers: { Cookie: adminCookie },
+  })
+  assert.equal(adminRefresh.status, 200)
 })
 
 test('rolls back password changes if refresh-token revocation fails', async (t) => {
@@ -410,18 +445,30 @@ test('rolls back password changes if refresh-token revocation fails', async (t) 
   t.after(() => new Promise((resolve) => api.server.close(resolve)))
 
   const passwordHash = await hashPassword('initial-admin-password')
-  api.users.push({
-    id: 1,
-    email: 'admin@example.com',
-    name: 'Admin',
-    password: passwordHash,
-    role: 'ADMIN',
-    isActive: true,
-    advancedModeEnabled: false,
-  })
+  const employeePasswordHash = await hashPassword('initial-user-password')
+  api.users.push(
+    {
+      id: 1,
+      email: 'admin@example.com',
+      name: 'Admin',
+      password: passwordHash,
+      role: 'ADMIN',
+      isActive: true,
+      advancedModeEnabled: false,
+    },
+    {
+      id: 2,
+      email: 'user@example.com',
+      name: 'User',
+      password: employeePasswordHash,
+      role: 'USER',
+      isActive: true,
+      advancedModeEnabled: false,
+    },
+  )
   api.refreshTokens.push({
     id: 1,
-    userId: 1,
+    userId: 2,
     tokenHash: 'stored-refresh-token-hash',
     expiresAt: new Date(Date.now() + 60_000),
     revokedAt: null,
@@ -434,13 +481,14 @@ test('rolls back password changes if refresh-token revocation fails', async (t) 
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      newPassword: 'replacement-admin-password',
+      userId: 2,
+      newPassword: 'replacement-user-password',
     }),
   })
 
   assert.equal(response.status, 500)
   assert.equal(
-    await verifyPassword('initial-admin-password', api.users[0].password),
+    await verifyPassword('initial-user-password', api.users[1].password),
     true,
   )
   assert.equal(api.refreshTokens[0].revokedAt, null)

@@ -226,8 +226,8 @@ function createAuthRouter(options = {}) {
    * @openapi
    * /api/auth/change-password:
    *   put:
-   *     summary: Mengubah kata sandi pengguna
-   *     description: Mengubah kata sandi pengguna yang sedang login.
+   *     summary: Mengubah kata sandi pegawai
+   *     description: Admin dapat mengubah kata sandi akun pegawai berdasarkan userId.
    *     tags: [Autentikasi]
    *     security:
    *       - bearerAuth: []
@@ -239,11 +239,7 @@ function createAuthRouter(options = {}) {
    *             $ref: '#/components/schemas/ChangeUserPasswordRequest'
    *     responses:
    *       204:
-   *         description: Kata sandi diubah, semua sesi refresh dicabut, dan cookie dihapus.
-   *         headers:
-   *           Set-Cookie:
-   *             schema:
-   *               type: string
+   *         description: Kata sandi pegawai diubah dan semua sesi refresh pegawai tersebut dicabut.
    *       400:
    *         description: Kata sandi baru tidak valid.
    *         content:
@@ -258,6 +254,12 @@ function createAuthRouter(options = {}) {
    *               $ref: '#/components/schemas/ErrorResponse'
    *       403:
    *         description: Hanya admin yang dapat mengubah kata sandi.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *       404:
+   *         description: Akun pegawai dengan userId tersebut tidak ditemukan.
    *         content:
    *           application/json:
    *             schema:

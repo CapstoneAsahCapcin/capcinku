@@ -63,9 +63,10 @@ function configureOpenApiDoc() {
             type: 'object',
             additionalProperties: false,
             properties: {
+              userId: { type: 'integer', minimum: 1 },
               newPassword: { type: 'string', minLength: 8, maxLength: 128 },
             },
-            required: ['newPassword'],
+            required: ['userId', 'newPassword'],
           },
           AuthUser: {
             type: 'object',

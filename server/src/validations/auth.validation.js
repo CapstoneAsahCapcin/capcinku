@@ -24,6 +24,7 @@ const forgotPasswordSchema = Joi.object({
 })
 
 const changeUserPasswordSchema = Joi.object({
+  userId: Joi.number().integer().positive().required(),
   newPassword: password.required(),
 })
 
