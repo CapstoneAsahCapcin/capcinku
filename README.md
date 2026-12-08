@@ -1,33 +1,61 @@
-# capcinku
+# Capcinku
 
-Minimal fullstack setup with:
-- **Frontend:** React + Vite + Tailwind CSS (`/client`)
-- **Backend:** Express + Joi (`/server`)
+Aplikasi full-stack dengan:
+- **Frontend:** React + Vite (`client/`)
+- **Backend:** Express + Joi (`server/`)
 
-## Run locally
+## Menjalankan Secara Lokal
 
-### 1) Start backend
+### Prasyarat
+
+- Node.js dan npm
+- PostgreSQL 15 atau lebih baru
+- Database PostgreSQL yang dapat diakses melalui connection string
+
+### 1. Siapkan dan jalankan backend
+
+Salin berkas konfigurasi contoh, lalu isi `DATABASE_URL` di `server/.env` dengan connection string database PostgreSQL:
 
 ```bash
-cd /home/runner/work/capcinku/capcinku/server
+cd server
+cp .env.example .env
+```
+
+Setelah mengisi konfigurasi database dan secret autentikasi di `.env`, jalankan:
+
+```bash
+npm install
+npx prisma db init
+npm run dev
+```
+
+Perintah `npx prisma db init` menerapkan kontrak pada `src/prisma/contract.prisma` ke database dan membuat tabel beserta struktur database yang diperlukan.
+
+Backend berjalan di `http://localhost:3000`.
+
+### 2. Siapkan dan jalankan frontend
+
+```bash
+cd client
 npm install
 npm run dev
 ```
 
-Backend runs on `http://localhost:3000`.
+Frontend berjalan di `http://localhost:5173` dan meneruskan permintaan `/api/*` ke backend.
 
-### 2) Start frontend
+## Referensi Contract API
+Pergi ke URL `http:localhost:3000/reference/` disana terdapat dokumentasi dan tempat testing API
 
-```bash
-cd /home/runner/work/capcinku/capcinku/client
-npm install
-npm run dev
-```
+## Autentikasi
 
-Frontend runs on `http://localhost:5173` and proxies `/api/*` calls to the backend.
+- `POST /api/auth/register`: menerima `email`, `password`, dan opsional `name`; membuat akun pegawai.
+- `POST /api/auth/login`: menerima `email` dan `password`; hanya menerima akun pegawai.
+- `POST /api/auth/login-admin`: menerima `email` dan `password`; hanya menerima akun admin.
+- `POST /api/auth/refresh`: menukar refresh token dari cookie HttpOnly dengan access token baru; refresh token diputar dan token lama dicabut. Pemakaian ulang token lama mencabut seluruh sesi aktif akun.
+- `POST /api/auth/logout`: mencabut refresh token dan menghapus cookie.
+- `POST /api/auth/forgot-password`: menerima `email` dan selalu memberi respons generik `202`. Pengiriman email dan penerbitan token reset belum dikonfigurasi.
+- `GET /api/auth/me`: memerlukan header `Authorization: Bearer <accessToken>`.
 
-## API endpoints
+Login dan register mengembalikan `accessToken`; refresh token disimpan sebagai hash di model Prisma `RefreshToken` dan dikirim lewat cookie `capcinku_refresh` beratribut HttpOnly. Cookie memakai `Secure` di production. Access token berlaku 15 menit, refresh token 7 hari. Logout mencabut refresh token; access token yang sudah diterbitkan tetap berlaku sampai kedaluwarsa. Password di-hash dan diverifikasi memakai Argon2id.
 
-- `GET /api/health`
-- `POST /api/contact`
-  - Validates `name`, `email`, and `message` with Joi.
+Kontrak database menyimpan pegawai sebagai `USER` dan admin sebagai `ADMIN`; API menampilkannya sebagai `employee` dan `admin`. Register publik hanya membuat pegawai. Siapkan `JWT_SECRET` dan `JWT_REFRESH_SECRET` di `server/.env` dengan nilai acak minimal 64 byte (contoh: `openssl rand -base64 64`). Atur `CLIENT_ORIGIN` sesuai origin frontend; default lokalnya `http://localhost:5173`. Dokumentasi OpenAPI dapat dilihat di `/openapi.json` atau `/reference`.
