@@ -5,7 +5,7 @@ import express from 'express'
 
 import createAuthRouter from '../src/routes/auth.routes.js'
 import errorHandler from '../src/middlewares/errorHandler.js'
-import { hashPassword } from '../src/security/password.js'
+import { hashPassword, verifyPassword } from '../src/security/password.js'
 import { signAccessToken } from '../src/security/token.js'
 
 const ACCESS_TEST_SECRET =
@@ -277,6 +277,56 @@ test('rejects invalid registration input before accessing the database', async (
   assert.equal(response.status, 400)
   assert.equal((await response.json()).message, 'Validation failed')
   assert.equal(api.users.length, 0)
+})
+
+test('only admins can change their password', async (t) => {
+  const api = await createTestApi()
+  t.after(() => new Promise((resolve) => api.server.close(resolve)))
+
+  const userPasswordHash = await hashPassword('initial-user-password')
+  const adminPasswordHash = await hashPassword('initial-admin-password')
+  api.users.push(
+    {
+      id: 1,
+      email: 'user@example.com',
+      name: 'User',
+      password: userPasswordHash,
+      role: 'USER',
+      isActive: true,
+      advancedModeEnabled: false,
+    },
+    {
+      id: 2,
+      email: 'admin@example.com',
+      name: 'Admin',
+      password: adminPasswordHash,
+      role: 'ADMIN',
+      isActive: true,
+      advancedModeEnabled: false,
+    },
+  )
+
+  const changePassword = (id, newPassword) =>
+    fetch(`${api.baseUrl}/change-password`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${signAccessToken(id, ACCESS_TEST_SECRET)}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ newPassword }),
+    })
+
+  const userAttempt = await changePassword(1, 'replacement-user-password')
+  assert.equal(userAttempt.status, 403)
+  assert.equal(api.users[0].password, userPasswordHash)
+
+  const adminAttempt = await changePassword(2, 'replacement-admin-password')
+  assert.equal(adminAttempt.status, 204)
+  assert.notEqual(api.users[1].password, adminPasswordHash)
+  assert.equal(
+    await verifyPassword('replacement-admin-password', api.users[1].password),
+    true,
+  )
 })
 
 test('rejects password hashes that are not Argon2id', async (t) => {

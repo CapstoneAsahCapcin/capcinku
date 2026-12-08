@@ -1,6 +1,6 @@
 import express from 'express'
 import authenticate from '../middlewares/authenticate.js'
-import authorize from '../middlewares/authorize.js'
+import authorize, { ROLES } from '../middlewares/authorize.js'
 import validate from '../middlewares/validate.js'
 import { createAuthController } from '../controllers/auth.controller.js'
 import { createAuthService } from '../services/auth.service.js'
@@ -8,6 +8,7 @@ import {
   registerSchema,
   loginSchema,
   forgotPasswordSchema,
+  changeUserPasswordSchema,
 } from '../validations/auth.validation.js'
 
 let prismaDbPromise
@@ -230,11 +231,41 @@ function createAuthRouter(options = {}) {
    *     tags: [Autentikasi]
    *     security:
    *       - bearerAuth: []
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/ChangeUserPasswordRequest'
    *     responses:
    *       204:
    *         description: Kata sandi berhasil diubah.
+   *       400:
+   *         description: Kata sandi baru tidak valid.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ValidationErrorResponse'
+   *       401:
+   *         description: Access token tidak valid atau tidak diberikan.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *       403:
+   *         description: Hanya admin yang dapat mengubah kata sandi.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
-  router.post('/change-password', controller.changeUserPassword)
+  router.post(
+    '/change-password',
+    authenticate(authService.authenticateAccessToken),
+    authorize([ROLES.ADMIN]),
+    validate(changeUserPasswordSchema),
+    controller.changeUserPassword,
+  )
 
   /**
    * @openapi
@@ -265,7 +296,7 @@ function createAuthRouter(options = {}) {
   router.get(
     '/me',
     authenticate(authService.authenticateAccessToken),
-    authorize(['employee', 'admin']),
+    authorize([ROLES.USER, ROLES.ADMIN]),
     controller.me,
   )
 

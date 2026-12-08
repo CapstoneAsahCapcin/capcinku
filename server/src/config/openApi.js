@@ -59,6 +59,14 @@ function configureOpenApiDoc() {
             },
             required: ['email'],
           },
+          ChangeUserPasswordRequest: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              newPassword: { type: 'string', minLength: 8, maxLength: 128 },
+            },
+            required: ['newPassword'],
+          },
           AuthUser: {
             type: 'object',
             properties: {
@@ -115,7 +123,7 @@ function configureOpenApiDoc() {
         },
       },
     },
-    apis: [path.join(__dirname, 'src/routes/**/*.js')],
+    apis: [path.join(__dirname, '../routes/**/*.js')],
   }
 }
 

@@ -23,4 +23,13 @@ const forgotPasswordSchema = Joi.object({
   email: email.required(),
 })
 
-export { registerSchema, loginSchema, forgotPasswordSchema }
+const changeUserPasswordSchema = Joi.object({
+  newPassword: password.required(),
+})
+
+export {
+  registerSchema,
+  loginSchema,
+  forgotPasswordSchema,
+  changeUserPasswordSchema,
+}
