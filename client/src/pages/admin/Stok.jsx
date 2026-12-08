@@ -7,6 +7,73 @@ import Tabel, { Td } from "../../components/Tabel";
 import MutasiModal from "../../components/Admin/MutasiModal";
 import LogMutasiModal from "../../components/Admin/LogMutasiModal";
 
+const PRODUCT_TEMPLATES = [
+  {
+    name: "Es Cincau Jumbo",
+    price: 12000,
+    stock: 24,
+    exp: "2026-11-23",
+    lastMutation: "Restock +30 (Kemarin)",
+    status: "Aktif",
+  },
+  {
+    name: "Es Cincau Gula Aren",
+    price: 11000,
+    stock: 28,
+    exp: "2026-11-23",
+    lastMutation: "Restock +35 (Kemarin)",
+    status: "Aktif",
+  },
+  {
+    name: "Es Cincau Milo",
+    price: 13000,
+    stock: 20,
+    exp: "2026-11-23",
+    lastMutation: "Restock +25 (Kemarin)",
+    status: "Aktif",
+  },
+];
+
+const INITIAL_PRODUCTS = Array.from({ length: 14 }, (_, i) => {
+  const id = `PRD-${String(i + 1).padStart(2, "0")}`;
+
+  if (i === 0) {
+    return {
+      id,
+      name: "Es Cincau",
+      price: 9000,
+      stock: 56,
+      exp: "2026-11-22",
+      lastMutation: "Terjual 161 (Hari Ini)",
+      status: "Aktif",
+    };
+  }
+
+  return {
+    id,
+    ...PRODUCT_TEMPLATES[(i - 1) % PRODUCT_TEMPLATES.length],
+  };
+});
+
+const INITIAL_LOGS = [
+  {
+    id: 1,
+    time: "Hari Ini, 08:30",
+    product: "PRD-01 - Es Cincau",
+    type: "Restock",
+    qty: "+50",
+    note: "Produksi pagi",
+  },
+  {
+    id: 2,
+    time: "Kemarin, 17:00",
+    product: "PRD-02 - Es Cincau Jumbo",
+    type: "Restock",
+    qty: "+30",
+    note: "Stok sore",
+  },
+];
+
 const TABLE_HEADERS = [
   "ID",
   "Nama Produk",
@@ -24,12 +91,9 @@ const formatRupiah = (amount) =>
     minimumFractionDigits: 0,
   }).format(Number(amount) || 0);
 
-export default function Stok({
-  products,
-  setProducts,
-  mutationLogs,
-  setMutationLogs,
-}) {
+export default function Stok() {
+  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [mutationLogs, setMutationLogs] = useState(INITIAL_LOGS);
   const [mutasiModal, setMutasiModal] = useState({
     open: false,
     productId: "PRD-01",

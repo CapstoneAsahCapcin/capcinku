@@ -1,4 +1,5 @@
 import { LuTriangleAlert, LuArrowRight } from "react-icons/lu";
+import { useNavigate } from "react-router-dom";
 import HeaderHalaman from "../../components/HeaderHalaman";
 
 function KartuRingkasan({
@@ -57,7 +58,9 @@ function TombolAksi({ label, onClick, variant = "primary" }) {
   );
 }
 
-export default function Ringkasan({ totalActiveStock = 128, onTabChange }) {
+export default function Ringkasan({ totalActiveStock = 128 }) {
+  const navigate = useNavigate();
+
   return (
     <section className="space-y-6">
       <HeaderHalaman
@@ -152,12 +155,12 @@ export default function Ringkasan({ totalActiveStock = 128, onTabChange }) {
           <div className="flex flex-col sm:flex-row gap-3 mt-6">
             <TombolAksi
               label="Buka Peramalan AI"
-              onClick={() => onTabChange?.("peramalan")}
+              onClick={() => navigate("/admin/peramalan")}
             />
             <TombolAksi
               label="Kelola Stok Produk"
               variant="secondary"
-              onClick={() => onTabChange?.("stok")}
+              onClick={() => navigate("/admin/stok")}
             />
           </div>
         </div>
