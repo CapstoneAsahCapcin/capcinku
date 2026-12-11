@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { Scalar } from '@scalar/express-api-reference'
 import swaggerJsdoc from 'swagger-jsdoc'
 import createAuthRouter from './src/routes/auth.routes.js'
+import createTransactionRouter from './src/routes/transaction.routes.js'
 import errorHandler from './src/middlewares/errorHandler.js'
 import configureOpenApiDoc from './src/config/openApi.js'
 
@@ -21,6 +22,7 @@ app.use(
 )
 app.use(express.json())
 app.use('/api/auth', createAuthRouter())
+app.use('/api/transactions', createTransactionRouter())
 
 const options = configureOpenApiDoc()
 

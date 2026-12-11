@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'471aeb1c5fda5418750aae317ad017aba25fcacdd733d07f9f3b907132191526'>;
+  StorageHashBase<'ad91c7656de57d13653777a42254792f097ef44c0915c1201944028b6e5296df'>;
 export type ExecutionHash =
   ExecutionHashBase<'99e35eefe0229adc6cc370bcb1bf16158a671e659967d01cf0b5f353f3654231'>;
 export type ProfileHash =
@@ -381,6 +381,22 @@ export namespace Models {
     productForecasts: public_ProductSalesForecast[];
     readonly [RelationKeys]?: 'feedbacks' | 'ingredientForecasts' | 'productForecasts';
   };
+  export type public_DailyTransactionRecap = {
+    actualMoneyInCash: FieldOutputTypes['public']['DailyTransactionRecap']['actualMoneyInCash'];
+    actualMoneyInCashless: FieldOutputTypes['public']['DailyTransactionRecap']['actualMoneyInCashless'];
+    createdAt: FieldOutputTypes['public']['DailyTransactionRecap']['createdAt'];
+    id: FieldOutputTypes['public']['DailyTransactionRecap']['id'];
+    note: FieldOutputTypes['public']['DailyTransactionRecap']['note'];
+    recordedCashPayment: FieldOutputTypes['public']['DailyTransactionRecap']['recordedCashPayment'];
+    recordedCashlessPayment: FieldOutputTypes['public']['DailyTransactionRecap']['recordedCashlessPayment'];
+    totalCincauSold: FieldOutputTypes['public']['DailyTransactionRecap']['totalCincauSold'];
+    totalSales: FieldOutputTypes['public']['DailyTransactionRecap']['totalSales'];
+    transactionId: FieldOutputTypes['public']['DailyTransactionRecap']['transactionId'];
+    userId: FieldOutputTypes['public']['DailyTransactionRecap']['userId'];
+    transaction: public_Transaction;
+    user: public_User;
+    readonly [RelationKeys]?: 'transaction' | 'user';
+  };
   export type public_IngredientStockForecast = {
     createdAt: FieldOutputTypes['public']['IngredientStockForecast']['createdAt'];
     currentStock: FieldOutputTypes['public']['IngredientStockForecast']['currentStock'];
@@ -524,6 +540,7 @@ export namespace Models {
 export declare const models: {
   public: {
     DailyForecast: Models.public_DailyForecast;
+    DailyTransactionRecap: Models.public_DailyTransactionRecap;
     IngredientStockForecast: Models.public_IngredientStockForecast;
     InventoryItem: Models.public_InventoryItem;
     PredictionStockFeedback: Models.public_PredictionStockFeedback;
@@ -659,6 +676,118 @@ type ContractBase = Omit<
               uniques: readonly [{ readonly columns: readonly ['targetDate'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
+            };
+            readonly DailyTransactionRecap: {
+              columns: {
+                readonly actualMoneyInCash: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly actualMoneyInCashless: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly note: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly recordedCashPayment: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly recordedCashlessPayment: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly totalCincauSold: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly totalSales: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly transactionId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['transactionId'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'DailyTransactionRecap_userId_idx_a489d58a';
+                  readonly prefix: 'DailyTransactionRecap_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'DailyTransactionRecap';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'DailyTransactionRecap';
+                    readonly columns: readonly ['transactionId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Transaction';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly IngredientStockForecast: {
               columns: {
@@ -1653,6 +1782,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'DailyForecast';
     };
+    readonly DailyTransactionRecap: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'DailyTransactionRecap';
+    };
     readonly IngredientStockForecast: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'IngredientStockForecast';
@@ -1819,6 +1952,98 @@ type ContractBase = Omit<
                 readonly temperature: { readonly column: 'temperature' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly weatherCondition: { readonly column: 'weatherCondition' };
+              };
+            };
+          };
+          readonly DailyTransactionRecap: {
+            readonly fields: {
+              readonly actualMoneyInCash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly actualMoneyInCashless: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly note: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly recordedCashPayment: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly recordedCashlessPayment: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly totalCincauSold: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly totalSales: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly transactionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly transaction: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Transaction';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['transactionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'DailyTransactionRecap';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly actualMoneyInCash: { readonly column: 'actualMoneyInCash' };
+                readonly actualMoneyInCashless: { readonly column: 'actualMoneyInCashless' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly note: { readonly column: 'note' };
+                readonly recordedCashPayment: { readonly column: 'recordedCashPayment' };
+                readonly recordedCashlessPayment: { readonly column: 'recordedCashlessPayment' };
+                readonly totalCincauSold: { readonly column: 'totalCincauSold' };
+                readonly totalSales: { readonly column: 'totalSales' };
+                readonly transactionId: { readonly column: 'transactionId' };
+                readonly userId: { readonly column: 'userId' };
               };
             };
           };

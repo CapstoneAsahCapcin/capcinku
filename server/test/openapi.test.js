@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { app } from '../index.js'
 
-test('exposes authentication endpoints in the OpenAPI document', async (t) => {
+test('exposes API endpoints in the OpenAPI document', async (t) => {
   const server = app.listen(0)
   await once(server, 'listening')
   t.after(() => new Promise((resolve) => server.close(resolve)))
@@ -22,6 +22,8 @@ test('exposes authentication endpoints in the OpenAPI document', async (t) => {
   assert.ok(specification.paths['/api/auth/logout']?.post)
   assert.ok(specification.paths['/api/auth/change-password']?.put)
   assert.ok(specification.paths['/api/auth/me']?.get)
+  assert.ok(specification.paths['/api/transactions']?.post)
+  assert.ok(specification.paths['/api/transactions/{transactionId}/recap']?.post)
   assert.ok(specification.components.securitySchemes.refreshCookie)
 
   const { schemas } = specification.components
@@ -71,6 +73,48 @@ test('exposes authentication endpoints in the OpenAPI document', async (t) => {
   assert.equal(
     schemas.AuthSession.properties.user.$ref,
     '#/components/schemas/AuthUser',
+  )
+  const createTransaction =
+    specification.paths['/api/transactions'].post
+  assert.equal(
+    createTransaction.requestBody.content['application/json'].schema.$ref,
+    '#/components/schemas/CreateTransactionRequestDTO',
+  )
+  assert.equal(
+    createTransaction.responses['201'].content['application/json'].schema.$ref,
+    '#/components/schemas/CreateTransactionResponseDTO',
+  )
+  assert.deepEqual(schemas.CreateTransactionRequestDTO.required, [
+    'items',
+    'amountPaid',
+    'paymentMethod',
+  ])
+  assert.equal(
+    schemas.TransactionDTO.properties.details.items.$ref,
+    '#/components/schemas/TransactionDetailDTO',
+  )
+
+  const createRecap =
+    specification.paths['/api/transactions/{transactionId}/recap'].post
+  assert.equal(
+    createRecap.requestBody.content['application/json'].schema.$ref,
+    '#/components/schemas/CreateTransactionRecapRequestDTO',
+  )
+  assert.equal(
+    createRecap.responses['201'].content['application/json'].schema.$ref,
+    '#/components/schemas/CreateTransactionRecapResponseDTO',
+  )
+  assert.deepEqual(schemas.CreateTransactionRecapRequestDTO.required, [
+    'actualMoneyInCash',
+    'actualMoneyInCashless',
+    'totalSales',
+    'recordedCashPayment',
+    'recordedCashlessPayment',
+    'totalCincauSold',
+  ])
+  assert.equal(
+    schemas.CreateTransactionRecapResponseDTO.properties.recap.$ref,
+    '#/components/schemas/TransactionRecapDTO',
   )
 
   const sessionResponses = [
