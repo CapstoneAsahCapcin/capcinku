@@ -24,6 +24,10 @@ test('exposes API endpoints in the OpenAPI document', async (t) => {
   assert.ok(specification.paths['/api/auth/me']?.get)
   assert.ok(specification.paths['/api/transactions']?.post)
   assert.ok(specification.paths['/api/transactions/{transactionId}/recap']?.post)
+  assert.ok(specification.paths['/api/inventory/products']?.post)
+  assert.ok(specification.paths['/api/inventory/items/{inventoryItemId}/restocks']?.post)
+  assert.ok(specification.paths['/api/inventory/expiry']?.get)
+  assert.ok(specification.paths['/api/inventory/movements']?.get)
   assert.ok(specification.components.securitySchemes.refreshCookie)
 
   const { schemas } = specification.components
@@ -92,6 +96,115 @@ test('exposes API endpoints in the OpenAPI document', async (t) => {
   assert.equal(
     schemas.TransactionDTO.properties.details.items.$ref,
     '#/components/schemas/TransactionDetailDTO',
+  )
+
+  const inventoryOperations = [
+    [
+      specification.paths['/api/inventory/products'].post,
+      'CreateProductRequestDTO',
+      'ProductResponseDTO',
+    ],
+    [
+      specification.paths['/api/inventory/products/{productId}'].patch,
+      'UpdateProductRequestDTO',
+      'ProductResponseDTO',
+    ],
+    [
+      specification.paths['/api/inventory/items'].post,
+      'CreateInventoryItemRequestDTO',
+      'InventoryItemResponseDTO',
+    ],
+    [
+      specification.paths['/api/inventory/items/{inventoryItemId}'].patch,
+      'UpdateInventoryItemRequestDTO',
+      'InventoryItemResponseDTO',
+    ],
+    [
+      specification.paths['/api/inventory/items/{inventoryItemId}/restocks']
+        .post,
+      'CreateRestockRequestDTO',
+      'RestockResponseDTO',
+    ],
+    [
+      specification.paths['/api/inventory/batches/{batchId}/waste'].post,
+      'DiscardStockBatchRequestDTO',
+      'StockMovementResponseDTO',
+    ],
+  ]
+  for (const [operation, requestDto, responseDto] of inventoryOperations) {
+    const responseStatus = operation.responses['201'] ? '201' : '200'
+    assert.equal(
+      operation.requestBody.content['application/json'].schema.$ref,
+      `#/components/schemas/${requestDto}`,
+    )
+    assert.equal(
+      operation.responses[responseStatus].content['application/json'].schema
+        .$ref,
+      `#/components/schemas/${responseDto}`,
+    )
+  }
+  assert.equal(
+    specification.paths['/api/inventory/products'].get.responses['200'].content[
+      'application/json'
+    ].schema.$ref,
+    '#/components/schemas/ProductListResponseDTO',
+  )
+  assert.equal(
+    specification.paths['/api/inventory/items'].get.responses['200'].content[
+      'application/json'
+    ].schema.$ref,
+    '#/components/schemas/InventoryItemListResponseDTO',
+  )
+  assert.equal(
+    specification.paths['/api/inventory/expiry'].get.responses['200'].content[
+      'application/json'
+    ].schema.$ref,
+    '#/components/schemas/InventoryExpiryReportDTO',
+  )
+  assert.equal(
+    specification.paths['/api/inventory/movements'].get.responses['200']
+      .content['application/json'].schema.$ref,
+    '#/components/schemas/StockMovementListResponseDTO',
+  )
+  assert.deepEqual(schemas.CreateProductRequestDTO.required, [
+    'name',
+    'price',
+    'recipes',
+  ])
+  assert.equal(
+    schemas.CreateProductRequestDTO.properties.recipes.items.$ref,
+    '#/components/schemas/ProductRecipeInputDTO',
+  )
+  assert.equal(
+    schemas.ProductDTO.properties.recipes.items.$ref,
+    '#/components/schemas/ProductRecipeDTO',
+  )
+  assert.equal(
+    schemas.ProductRecipeDTO.properties.inventoryItem.$ref,
+    '#/components/schemas/InventoryItemDTO',
+  )
+  assert.deepEqual(schemas.CreateRestockRequestDTO.required, ['quantity'])
+  assert.equal(
+    schemas.InventoryBatchDTO.properties.expiresAt.nullable,
+    true,
+  )
+  assert.deepEqual(schemas.InventoryExpiryItemDTO.required, [
+    'inventoryItemId',
+    'name',
+    'unit',
+    'expiredStock',
+    'usableStock',
+    'unknownExpiryStock',
+    'notExpiredStock',
+    'batches',
+  ])
+  assert.deepEqual(
+    schemas.InventoryExpiryBatchDTO.allOf[1].properties.status.enum,
+    ['EXPIRED', 'USABLE', 'NO_EXPIRY'],
+  )
+  assert.equal(
+    schemas.StockMovementDTO.properties.inventoryBatchId.nullable,
+    true,
   )
 
   const createRecap =

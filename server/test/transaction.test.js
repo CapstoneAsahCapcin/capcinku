@@ -6,11 +6,12 @@ import express from 'express'
 import createTransactionRouter from '../src/routes/transaction.routes.js'
 import errorHandler from '../src/middlewares/errorHandler.js'
 
-function createTestApi({ role = 'employee' } = {}) {
+function createTestApi({ role = 'employee', inventoryBatches = [] } = {}) {
   const records = {
     products: [{ id: 7, name: 'Cincau', price: '12.50', isActive: true }],
     productRecipes: [{ id: 1, productId: 7, inventoryItemId: 3, quantity: '0.25' }],
     inventoryItems: [{ id: 3, name: 'Cincau', stock: '2' }],
+    inventoryBatches,
     transactions: [],
     transactionDetails: [],
     stockMovements: [],
@@ -20,6 +21,7 @@ function createTestApi({ role = 'employee' } = {}) {
     Product: 'products',
     ProductRecipe: 'productRecipes',
     InventoryItem: 'inventoryItems',
+    InventoryBatch: 'inventoryBatches',
     Transaction: 'transactions',
     TransactionDetail: 'transactionDetails',
     StockMovement: 'stockMovements',
@@ -225,4 +227,58 @@ test('rejects transaction requests from admins', async (t) => {
 
   assert.equal(response.status, 403)
   assert.equal(api.records.transactions.length, 0)
+})
+
+test('rejects expired stock and consumes valid batches by earliest expiry', async (t) => {
+  const expiredApi = createTestApi({
+    inventoryBatches: [
+      {
+        id: 1,
+        inventoryItemId: 3,
+        quantityRemaining: '2',
+        expiresAt: new Date(Date.now() - 1000),
+      },
+    ],
+  })
+  await expiredApi.ready
+  t.after(() => new Promise((resolve) => expiredApi.server.close(resolve)))
+
+  const expiredResponse = await transactionRequest(expiredApi, '', {
+    items: [{ productId: 7, quantity: 1 }],
+    amountPaid: 12.5,
+    paymentMethod: 'CASH',
+  })
+  assert.equal(expiredResponse.status, 409)
+  assert.equal(expiredApi.records.transactions.length, 0)
+
+  const validApi = createTestApi({
+    inventoryBatches: [
+      {
+        id: 1,
+        inventoryItemId: 3,
+        quantityRemaining: '0.2',
+        expiresAt: new Date(Date.now() + 60000),
+      },
+      {
+        id: 2,
+        inventoryItemId: 3,
+        quantityRemaining: '1.8',
+        expiresAt: new Date(Date.now() + 86400000),
+      },
+    ],
+  })
+  await validApi.ready
+  t.after(() => new Promise((resolve) => validApi.server.close(resolve)))
+
+  const validResponse = await transactionRequest(validApi, '', {
+    items: [{ productId: 7, quantity: 1 }],
+    amountPaid: 12.5,
+    paymentMethod: 'CASH',
+  })
+  assert.equal(validResponse.status, 201)
+  assert.equal(validApi.records.inventoryBatches[0].quantityRemaining, '0')
+  assert.equal(validApi.records.inventoryBatches[1].quantityRemaining, '1.75')
+  assert.equal(validApi.records.stockMovements.length, 2)
+  assert.equal(validApi.records.stockMovements[0].inventoryBatchId, 1)
+  assert.equal(validApi.records.stockMovements[0].quantity, '-0.2')
 })

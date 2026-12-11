@@ -15,7 +15,12 @@ function validate(schema, location = 'body') {
       })
     }
 
-    req[location] = value
+    Object.defineProperty(req, location, {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value,
+    })
     return next()
   }
 }
