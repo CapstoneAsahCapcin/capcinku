@@ -5,6 +5,7 @@ import type { Contract as End } from '../../snapshots/f48dc9ad4546ebd0cb4af35534
 import endContract from '../../snapshots/f48dc9ad4546ebd0cb4af355343de01275e1d6db5b2ff4445abb3b77f52e659e/contract.json' with { type: 'json' };
 import { Migration, MigrationCLI, col, fn, primaryKey, sql } from '@prisma/orm-postgres/migration';
 
+// Fence aggregate-only application writers before applying; reconcile post-migration writes before trusting batch balances.
 export default class M extends Migration<Start, End> {
   override readonly startContractJson = startContract;
   override readonly endContractJson = endContract;

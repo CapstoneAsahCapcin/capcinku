@@ -238,88 +238,99 @@ function createInventoryService({ getDb }) {
 
     async getExpiryReport() {
       const db = await getDb()
-      const now = Date.now()
-      const items = await db.orm.public.InventoryItem
-        .orderBy((item) => item.name.asc())
-        .all()
-      const report = await Promise.all(
-        items.map(async (item) => {
-          const batches = await db.orm.public.InventoryBatch
-            .where({ inventoryItemId: item.id })
+      return db.transaction(
+        async (tx) => {
+          const now = Date.now()
+          const items = await tx.orm.public.InventoryItem
+            .orderBy((item) => item.name.asc())
             .all()
-          const remainingBatches = batches.filter(
-            (batch) =>
-              compareDecimals(parseDecimal(batch.quantityRemaining), {
-                units: 0n,
-                scale: 0,
-              }) > 0,
-          )
-          const expired = remainingBatches.filter(
-            (batch) =>
-              batch.expiresAt !== null &&
-              new Date(batch.expiresAt).getTime() <= now,
-          )
-          const usable = remainingBatches.filter(
-            (batch) =>
-              batch.expiresAt === null ||
-              new Date(batch.expiresAt).getTime() > now,
-          )
-          const batchStock = sumDecimals(
-            remainingBatches.map((batch) => batch.quantityRemaining),
-          )
-          const untrackedDifference = subtractDecimals(
-            parseDecimal(item.stock),
-            batchStock,
-          )
-          const unknownExpiryStock =
-            untrackedDifference.units > 0n
-              ? untrackedDifference
-              : { units: 0n, scale: 0 }
-          const usableStock = sumDecimals(
-            usable.map((batch) => batch.quantityRemaining),
+          const report = await Promise.all(
+            items.map(async (item) => {
+              const batches = await tx.orm.public.InventoryBatch
+                .where({ inventoryItemId: item.id })
+                .all()
+              const remainingBatches = batches.filter(
+                (batch) =>
+                  compareDecimals(parseDecimal(batch.quantityRemaining), {
+                    units: 0n,
+                    scale: 0,
+                  }) > 0,
+              )
+              const expired = remainingBatches.filter(
+                (batch) =>
+                  batch.expiresAt !== null &&
+                  new Date(batch.expiresAt).getTime() <= now,
+              )
+              const usable = remainingBatches.filter(
+                (batch) =>
+                  batch.expiresAt === null ||
+                  new Date(batch.expiresAt).getTime() > now,
+              )
+              const batchStock = sumDecimals(
+                remainingBatches.map((batch) => batch.quantityRemaining),
+              )
+              const untrackedDifference = subtractDecimals(
+                parseDecimal(item.stock),
+                batchStock,
+              )
+              if (untrackedDifference.units < 0n) {
+                throw new AppError(
+                  `Batch balances exceed aggregate stock for ${item.name}; reconcile inventory`,
+                  409,
+                )
+              }
+              const unknownExpiryStock =
+                untrackedDifference.units > 0n
+                  ? untrackedDifference
+                  : { units: 0n, scale: 0 }
+              const usableStock = sumDecimals(
+                usable.map((batch) => batch.quantityRemaining),
+              )
+
+              return {
+                inventoryItemId: item.id,
+                name: item.name,
+                unit: item.unit,
+                expiredStock: decimalToString(
+                  sumDecimals(expired.map((batch) => batch.quantityRemaining)),
+                ),
+                usableStock: decimalToString(usableStock),
+                unknownExpiryStock: decimalToString(unknownExpiryStock),
+                notExpiredStock: decimalToString(usableStock),
+                batches: remainingBatches.map((batch) => ({
+                  ...batch,
+                  status:
+                    batch.expiresAt === null
+                      ? 'NO_EXPIRY'
+                      : new Date(batch.expiresAt).getTime() <= now
+                        ? 'EXPIRED'
+                        : 'USABLE',
+                })),
+              }
+            }),
           )
 
           return {
-            inventoryItemId: item.id,
-            name: item.name,
-            unit: item.unit,
-            expiredStock: decimalToString(
-              sumDecimals(expired.map((batch) => batch.quantityRemaining)),
-            ),
-            usableStock: decimalToString(usableStock),
-            unknownExpiryStock: decimalToString(unknownExpiryStock),
-            notExpiredStock: decimalToString(usableStock),
-            batches: remainingBatches.map((batch) => ({
-              ...batch,
-              status:
-                batch.expiresAt === null
-                  ? 'NO_EXPIRY'
-                  : new Date(batch.expiresAt).getTime() <= now
-                    ? 'EXPIRED'
-                    : 'USABLE',
-            })),
+            asOf: new Date(now).toISOString(),
+            items: report,
+            totals: {
+              expiredStock: decimalToString(
+                sumDecimals(report.map((item) => item.expiredStock)),
+              ),
+              usableStock: decimalToString(
+                sumDecimals(report.map((item) => item.usableStock)),
+              ),
+              unknownExpiryStock: decimalToString(
+                sumDecimals(report.map((item) => item.unknownExpiryStock)),
+              ),
+              notExpiredStock: decimalToString(
+                sumDecimals(report.map((item) => item.notExpiredStock)),
+              ),
+            },
           }
-        }),
-      )
-
-      return {
-        asOf: new Date(now).toISOString(),
-        items: report,
-        totals: {
-          expiredStock: decimalToString(
-            sumDecimals(report.map((item) => item.expiredStock)),
-          ),
-          usableStock: decimalToString(
-            sumDecimals(report.map((item) => item.usableStock)),
-          ),
-          unknownExpiryStock: decimalToString(
-            sumDecimals(report.map((item) => item.unknownExpiryStock)),
-          ),
-          notExpiredStock: decimalToString(
-            sumDecimals(report.map((item) => item.notExpiredStock)),
-          ),
         },
-      }
+        { isolationLevel: 'RepeatableRead' },
+      )
     },
 
     async discardBatch({ batchId, quantity, notes, userId }) {

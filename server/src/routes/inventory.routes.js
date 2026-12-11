@@ -256,6 +256,12 @@ function createInventoryRouter(options = {}) {
    *           application/json:
    *             schema:
    *               $ref: '#/components/schemas/InventoryExpiryReportDTO'
+   *       409:
+   *         description: Saldo batch melebihi saldo agregat dan perlu direkonsiliasi
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.get('/expiry', ...protect, controller.getExpiryReport)
   /**

@@ -162,6 +162,12 @@ test('exposes API endpoints in the OpenAPI document', async (t) => {
     '#/components/schemas/InventoryExpiryReportDTO',
   )
   assert.equal(
+    specification.paths['/api/inventory/expiry'].get.responses['409'].content[
+      'application/json'
+    ].schema.$ref,
+    '#/components/schemas/ErrorResponse',
+  )
+  assert.equal(
     specification.paths['/api/inventory/movements'].get.responses['200']
       .content['application/json'].schema.$ref,
     '#/components/schemas/StockMovementListResponseDTO',
@@ -175,6 +181,26 @@ test('exposes API endpoints in the OpenAPI document', async (t) => {
     schemas.CreateProductRequestDTO.properties.recipes.items.$ref,
     '#/components/schemas/ProductRecipeInputDTO',
   )
+  assert.deepEqual(
+    {
+      minimum: schemas.ProductRecipeInputDTO.properties.quantity.minimum,
+      exclusiveMinimum:
+        schemas.ProductRecipeInputDTO.properties.quantity.exclusiveMinimum,
+    },
+    { minimum: 0, exclusiveMinimum: true },
+  )
+  for (const requestSchema of [
+    schemas.CreateRestockRequestDTO,
+    schemas.DiscardStockBatchRequestDTO,
+  ]) {
+    assert.deepEqual(
+      {
+        minimum: requestSchema.properties.quantity.minimum,
+        exclusiveMinimum: requestSchema.properties.quantity.exclusiveMinimum,
+      },
+      { minimum: 0, exclusiveMinimum: true },
+    )
+  }
   assert.equal(
     schemas.ProductDTO.properties.recipes.items.$ref,
     '#/components/schemas/ProductRecipeDTO',

@@ -14,6 +14,7 @@ function createTestApi({ role = 'admin' } = {}) {
     inventoryBatches: [],
     stockMovements: [],
   }
+  const transactionOptions = []
   const modelNames = {
     Product: 'products',
     ProductRecipe: 'productRecipes',
@@ -76,7 +77,8 @@ function createTestApi({ role = 'admin' } = {}) {
 
   const db = {
     orm: { public: models },
-    transaction: async (callback) => {
+    transaction: async (callback, options) => {
+      transactionOptions.push(options)
       const snapshots = Object.fromEntries(
         Object.entries(records).map(([name, collection]) => [
           name,
@@ -114,6 +116,7 @@ function createTestApi({ role = 'admin' } = {}) {
     records,
     server,
     ready: once(server, 'listening'),
+    transactionOptions,
   }
 }
 
@@ -135,6 +138,12 @@ test('creates products and recipe, records dated restocks, and reports expiry', 
   const api = createTestApi()
   await api.ready
   t.after(() => new Promise((resolve) => api.server.close(resolve)))
+
+  const missingBody = await inventoryRequest(api, '/items', {
+    method: 'POST',
+  })
+  assert.equal(missingBody.status, 400)
+  assert.match((await missingBody.json()).errors[0].message, /required/i)
 
   const itemResponse = await inventoryRequest(api, '/items', {
     method: 'POST',
@@ -222,12 +231,41 @@ test('creates products and recipe, records dated restocks, and reports expiry', 
   assert.equal(report.items[0].usableStock, '4')
   assert.equal(report.items[0].notExpiredStock, '4')
   assert.equal(report.totals.expiredStock, '4')
+  assert.deepEqual(api.transactionOptions.at(-1), {
+    isolationLevel: 'RepeatableRead',
+  })
 
   api.records.inventoryItems[0].stock = '10'
   const legacyReportResponse = await inventoryRequest(api, '/expiry')
   const legacyReport = await legacyReportResponse.json()
   assert.equal(legacyReport.items[0].unknownExpiryStock, '2')
   assert.equal(legacyReport.items[0].notExpiredStock, '4')
+
+  api.records.inventoryItems[0].stock = '7'
+  const mismatchedReport = await inventoryRequest(api, '/expiry')
+  assert.equal(mismatchedReport.status, 409)
+  api.records.inventoryItems[0].stock = '10'
+
+  const impossibleDate = await inventoryRequest(
+    api,
+    `/items/${inventoryItem.id}/restocks`,
+    {
+      method: 'POST',
+      body: { quantity: 1, receivedAt: '2025-02-31T12:00:00Z' },
+    },
+  )
+  assert.equal(impossibleDate.status, 400)
+
+  const noExpiry = await inventoryRequest(
+    api,
+    `/items/${inventoryItem.id}/restocks`,
+    {
+      method: 'POST',
+      body: { quantity: 0.1, expiresAt: null },
+    },
+  )
+  assert.equal(noExpiry.status, 201)
+  assert.equal((await noExpiry.json()).batch.expiresAt, null)
 })
 
 test('inventory endpoints are restricted to admins and recipe updates roll back', async (t) => {

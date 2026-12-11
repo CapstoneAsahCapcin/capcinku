@@ -247,7 +247,8 @@ function configureOpenApiDoc() {
               inventoryItemId: { type: 'integer', minimum: 1 },
               quantity: {
                 type: 'number',
-                exclusiveMinimum: 0,
+                minimum: 0,
+                exclusiveMinimum: true,
                 maximum: 9999999999.999,
               },
             },
@@ -389,7 +390,8 @@ function configureOpenApiDoc() {
             properties: {
               quantity: {
                 type: 'number',
-                exclusiveMinimum: 0,
+                minimum: 0,
+                exclusiveMinimum: true,
                 maximum: 9999999999.999,
               },
               receivedAt: { type: 'string', format: 'date-time' },
@@ -585,7 +587,8 @@ function configureOpenApiDoc() {
             properties: {
               quantity: {
                 type: 'number',
-                exclusiveMinimum: 0,
+                minimum: 0,
+                exclusiveMinimum: true,
                 maximum: 9999999999.999,
               },
               notes: { type: 'string', maxLength: 500, nullable: true },

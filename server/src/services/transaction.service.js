@@ -111,22 +111,40 @@ function createTransactionService({ getDb }) {
               throw new AppError(`Insufficient stock for ${item.name}`, 409)
             }
 
-            const batches = await tx.orm.public.InventoryBatch
+            const batchCollection = tx.orm.public.InventoryBatch
               .where({ inventoryItemId })
+            const aggregate = await batchCollection.aggregate((values) => ({
+              total: values.sum('quantityRemaining'),
+            }))
+            const batchStock = parseDecimal(aggregate.total ?? '0')
+            const residual = subtractDecimals(stock, batchStock)
+            if (residual.units < 0n) {
+              throw new AppError(
+                `Batch balances exceed aggregate stock for ${item.name}; reconcile inventory`,
+                409,
+              )
+            }
+            const untrackedStock =
+              residual.units > 0n ? residual : { units: 0n, scale: 0 }
+            const now = new Date()
+            const positiveQuantity = (batch) =>
+              batch.quantityRemaining.gt('0')
+            const datedBatches = await batchCollection
+              .where((batch) => batch.expiresAt.gt(now))
+              .where(positiveQuantity)
               .forNoKeyUpdate()
               .all()
-            const now = Date.now()
-            const usableBatches = batches
-              .filter(
-                (batch) =>
-                  batch.expiresAt === null ||
-                  new Date(batch.expiresAt).getTime() > now,
-              )
-              .sort((left, right) => {
-                if (!left.expiresAt) return right.expiresAt ? 1 : 0
-                if (!right.expiresAt) return -1
-                return new Date(left.expiresAt) - new Date(right.expiresAt)
-              })
+            const undatedBatches = await batchCollection
+              .where({ expiresAt: null })
+              .where(positiveQuantity)
+              .forNoKeyUpdate()
+              .all()
+            const batches = [...datedBatches, ...undatedBatches]
+            const usableBatches = batches.sort((left, right) => {
+              if (!left.expiresAt) return right.expiresAt ? 1 : 0
+              if (!right.expiresAt) return -1
+              return new Date(left.expiresAt) - new Date(right.expiresAt)
+            })
 
             let remainingRequired = required
             for (const batch of usableBatches) {
@@ -143,14 +161,6 @@ function createTransactionService({ getDb }) {
               remainingRequired = subtractDecimals(remainingRequired, consumed)
             }
 
-            const allBatchStock = batches.reduce(
-              (total, batch) =>
-                addDecimals(total, parseDecimal(batch.quantityRemaining)),
-              { units: 0n, scale: 0 },
-            )
-            const residual = subtractDecimals(stock, allBatchStock)
-            const untrackedStock =
-              residual.units > 0n ? residual : { units: 0n, scale: 0 }
             if (remainingRequired.units > 0n && untrackedStock.units > 0n) {
               const untrackedAvailable = minimumDecimal(
                 remainingRequired,
