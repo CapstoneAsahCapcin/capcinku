@@ -209,6 +209,399 @@ function configureOpenApiDoc() {
             },
             required: ['recap'],
           },
+          CreateProductRequestDTO: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              name: { type: 'string', minLength: 1, maxLength: 100 },
+              price: { type: 'number', minimum: 0, maximum: 9999999999.99 },
+              recipes: {
+                type: 'array',
+                minItems: 1,
+                maxItems: 100,
+                items: { $ref: '#/components/schemas/ProductRecipeInputDTO' },
+              },
+            },
+            required: ['name', 'price', 'recipes'],
+          },
+          UpdateProductRequestDTO: {
+            type: 'object',
+            additionalProperties: false,
+            minProperties: 1,
+            properties: {
+              name: { type: 'string', minLength: 1, maxLength: 100 },
+              price: { type: 'number', minimum: 0, maximum: 9999999999.99 },
+              isActive: { type: 'boolean' },
+              recipes: {
+                type: 'array',
+                minItems: 1,
+                maxItems: 100,
+                items: { $ref: '#/components/schemas/ProductRecipeInputDTO' },
+              },
+            },
+          },
+          ProductRecipeInputDTO: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              inventoryItemId: { type: 'integer', minimum: 1 },
+              quantity: {
+                type: 'number',
+                minimum: 0,
+                exclusiveMinimum: true,
+                maximum: 9999999999.999,
+              },
+            },
+            required: ['inventoryItemId', 'quantity'],
+          },
+          ProductRecipeDTO: {
+            type: 'object',
+            properties: {
+              id: { type: 'integer' },
+              productId: { type: 'integer' },
+              inventoryItemId: { type: 'integer' },
+              quantity: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              createdAt: { type: 'string', format: 'date-time' },
+              updatedAt: { type: 'string', format: 'date-time' },
+              inventoryItem: { $ref: '#/components/schemas/InventoryItemDTO' },
+            },
+            required: [
+              'id',
+              'productId',
+              'inventoryItemId',
+              'quantity',
+              'createdAt',
+              'updatedAt',
+              'inventoryItem',
+            ],
+          },
+          ProductDTO: {
+            type: 'object',
+            properties: {
+              id: { type: 'integer' },
+              name: { type: 'string' },
+              price: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              isActive: { type: 'boolean' },
+              recipes: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/ProductRecipeDTO' },
+              },
+              createdAt: { type: 'string', format: 'date-time' },
+              updatedAt: { type: 'string', format: 'date-time' },
+            },
+            required: [
+              'id',
+              'name',
+              'price',
+              'isActive',
+              'recipes',
+              'createdAt',
+              'updatedAt',
+            ],
+          },
+          ProductResponseDTO: {
+            type: 'object',
+            properties: {
+              product: { $ref: '#/components/schemas/ProductDTO' },
+            },
+            required: ['product'],
+          },
+          ProductListResponseDTO: {
+            type: 'object',
+            properties: {
+              products: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/ProductDTO' },
+              },
+            },
+            required: ['products'],
+          },
+          CreateInventoryItemRequestDTO: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              name: { type: 'string', minLength: 1, maxLength: 100 },
+              unit: { type: 'string', minLength: 1, maxLength: 30 },
+              shelfLifeDays: {
+                type: 'integer',
+                minimum: 1,
+                maximum: 36500,
+                nullable: true,
+              },
+            },
+            required: ['name', 'unit'],
+          },
+          UpdateInventoryItemRequestDTO: {
+            type: 'object',
+            additionalProperties: false,
+            minProperties: 1,
+            properties: {
+              name: { type: 'string', minLength: 1, maxLength: 100 },
+              unit: { type: 'string', minLength: 1, maxLength: 30 },
+              shelfLifeDays: {
+                type: 'integer',
+                minimum: 1,
+                maximum: 36500,
+                nullable: true,
+              },
+            },
+          },
+          InventoryItemDTO: {
+            type: 'object',
+            properties: {
+              id: { type: 'integer' },
+              name: { type: 'string' },
+              unit: { type: 'string' },
+              stock: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              shelfLifeDays: { type: 'integer', nullable: true },
+              createdAt: { type: 'string', format: 'date-time' },
+              updatedAt: { type: 'string', format: 'date-time' },
+            },
+            required: [
+              'id',
+              'name',
+              'unit',
+              'stock',
+              'shelfLifeDays',
+              'createdAt',
+              'updatedAt',
+            ],
+          },
+          InventoryItemResponseDTO: {
+            type: 'object',
+            properties: {
+              inventoryItem: { $ref: '#/components/schemas/InventoryItemDTO' },
+            },
+            required: ['inventoryItem'],
+          },
+          InventoryItemListResponseDTO: {
+            type: 'object',
+            properties: {
+              inventoryItems: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/InventoryItemDTO' },
+              },
+            },
+            required: ['inventoryItems'],
+          },
+          CreateRestockRequestDTO: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              quantity: {
+                type: 'number',
+                minimum: 0,
+                exclusiveMinimum: true,
+                maximum: 9999999999.999,
+              },
+              receivedAt: { type: 'string', format: 'date-time' },
+              expiresAt: {
+                type: 'string',
+                format: 'date-time',
+                nullable: true,
+              },
+              notes: { type: 'string', maxLength: 500, nullable: true },
+            },
+            required: ['quantity'],
+          },
+          InventoryBatchDTO: {
+            type: 'object',
+            properties: {
+              id: { type: 'integer' },
+              inventoryItemId: { type: 'integer' },
+              quantityReceived: {
+                type: 'string',
+                pattern: '^-?\\d+(\\.\\d+)?$',
+              },
+              quantityRemaining: {
+                type: 'string',
+                pattern: '^-?\\d+(\\.\\d+)?$',
+              },
+              receivedAt: { type: 'string', format: 'date-time' },
+              expiresAt: {
+                type: 'string',
+                format: 'date-time',
+                nullable: true,
+              },
+              createdAt: { type: 'string', format: 'date-time' },
+            },
+            required: [
+              'id',
+              'inventoryItemId',
+              'quantityReceived',
+              'quantityRemaining',
+              'receivedAt',
+              'expiresAt',
+              'createdAt',
+            ],
+          },
+          StockMovementDTO: {
+            type: 'object',
+            properties: {
+              id: { type: 'integer' },
+              inventoryItemId: { type: 'integer' },
+              inventoryBatchId: { type: 'integer', nullable: true },
+              userId: { type: 'integer' },
+              transactionId: { type: 'integer', nullable: true },
+              type: {
+                type: 'string',
+                enum: ['RESTOCK', 'SALE', 'ADJUSTMENT', 'WASTE'],
+              },
+              quantity: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              stockBefore: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              stockAfter: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              notes: { type: 'string', nullable: true },
+              createdAt: { type: 'string', format: 'date-time' },
+            },
+            required: [
+              'id',
+              'inventoryItemId',
+              'inventoryBatchId',
+              'userId',
+              'transactionId',
+              'type',
+              'quantity',
+              'stockBefore',
+              'stockAfter',
+              'notes',
+              'createdAt',
+            ],
+          },
+          StockMovementWithItemDTO: {
+            allOf: [
+              { $ref: '#/components/schemas/StockMovementDTO' },
+              {
+                type: 'object',
+                properties: {
+                  inventoryItem: {
+                    $ref: '#/components/schemas/InventoryItemDTO',
+                  },
+                },
+                required: ['inventoryItem'],
+              },
+            ],
+          },
+          RestockResponseDTO: {
+            type: 'object',
+            properties: {
+              batch: { $ref: '#/components/schemas/InventoryBatchDTO' },
+              movement: { $ref: '#/components/schemas/StockMovementDTO' },
+            },
+            required: ['batch', 'movement'],
+          },
+          StockMovementListResponseDTO: {
+            type: 'object',
+            properties: {
+              movements: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/StockMovementWithItemDTO' },
+              },
+            },
+            required: ['movements'],
+          },
+          InventoryExpiryBatchDTO: {
+            allOf: [
+              { $ref: '#/components/schemas/InventoryBatchDTO' },
+              {
+                type: 'object',
+                properties: {
+                  status: {
+                    type: 'string',
+                    enum: ['EXPIRED', 'USABLE', 'NO_EXPIRY'],
+                  },
+                },
+                required: ['status'],
+              },
+            ],
+          },
+          InventoryExpiryItemDTO: {
+            type: 'object',
+            properties: {
+              inventoryItemId: { type: 'integer' },
+              name: { type: 'string' },
+              unit: { type: 'string' },
+              expiredStock: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              usableStock: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              unknownExpiryStock: {
+                type: 'string',
+                pattern: '^-?\\d+(\\.\\d+)?$',
+              },
+              notExpiredStock: {
+                type: 'string',
+                pattern: '^-?\\d+(\\.\\d+)?$',
+              },
+              batches: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/InventoryExpiryBatchDTO' },
+              },
+            },
+            required: [
+              'inventoryItemId',
+              'name',
+              'unit',
+              'expiredStock',
+              'usableStock',
+              'unknownExpiryStock',
+              'notExpiredStock',
+              'batches',
+            ],
+          },
+          InventoryExpiryTotalsDTO: {
+            type: 'object',
+            properties: {
+              expiredStock: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              usableStock: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              unknownExpiryStock: {
+                type: 'string',
+                pattern: '^-?\\d+(\\.\\d+)?$',
+              },
+              notExpiredStock: {
+                type: 'string',
+                pattern: '^-?\\d+(\\.\\d+)?$',
+              },
+            },
+            required: [
+              'expiredStock',
+              'usableStock',
+              'unknownExpiryStock',
+              'notExpiredStock',
+            ],
+          },
+          InventoryExpiryReportDTO: {
+            type: 'object',
+            properties: {
+              asOf: { type: 'string', format: 'date-time' },
+              items: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/InventoryExpiryItemDTO' },
+              },
+              totals: {
+                $ref: '#/components/schemas/InventoryExpiryTotalsDTO',
+              },
+            },
+            required: ['asOf', 'items', 'totals'],
+          },
+          DiscardStockBatchRequestDTO: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              quantity: {
+                type: 'number',
+                minimum: 0,
+                exclusiveMinimum: true,
+                maximum: 9999999999.999,
+              },
+              notes: { type: 'string', maxLength: 500, nullable: true },
+            },
+            required: ['quantity'],
+          },
+          StockMovementResponseDTO: {
+            type: 'object',
+            properties: {
+              movement: { $ref: '#/components/schemas/StockMovementDTO' },
+            },
+            required: ['movement'],
+          },
           AuthUser: {
             type: 'object',
             properties: {

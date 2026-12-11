@@ -16,6 +16,10 @@
       "model": "IngredientStockForecast",
       "namespace": "public"
     },
+    "InventoryBatch": {
+      "model": "InventoryBatch",
+      "namespace": "public"
+    },
     "InventoryItem": {
       "model": "InventoryItem",
       "namespace": "public"
@@ -609,6 +613,128 @@
               "table": "IngredientStockForecast"
             }
           },
+          "InventoryBatch": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "expiresAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "inventoryItemId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantityReceived": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantityRemaining": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar"
+                }
+              },
+              "receivedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "inventoryItem": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "inventoryItemId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "InventoryItem",
+                  "namespace": "public"
+                }
+              },
+              "stockMovements": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "inventoryBatchId"
+                  ]
+                },
+                "to": {
+                  "model": "StockMovement",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "expiresAt": {
+                  "column": "expiresAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "inventoryItemId": {
+                  "column": "inventoryItemId"
+                },
+                "quantityReceived": {
+                  "column": "quantityReceived"
+                },
+                "quantityRemaining": {
+                  "column": "quantityRemaining"
+                },
+                "receivedAt": {
+                  "column": "receivedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "InventoryBatch"
+            }
+          },
           "InventoryItem": {
             "fields": {
               "createdAt": {
@@ -668,6 +794,21 @@
               }
             },
             "relations": {
+              "batches": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "inventoryItemId"
+                  ]
+                },
+                "to": {
+                  "model": "InventoryBatch",
+                  "namespace": "public"
+                }
+              },
               "recipes": {
                 "cardinality": "1:N",
                 "on": {
@@ -1301,6 +1442,13 @@
                   "kind": "scalar"
                 }
               },
+              "inventoryBatchId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "inventoryItemId": {
                 "nullable": false,
                 "type": {
@@ -1365,6 +1513,22 @@
               }
             },
             "relations": {
+              "inventoryBatch": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "inventoryBatchId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "InventoryBatch",
+                  "namespace": "public"
+                }
+              },
               "inventoryItem": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -1421,6 +1585,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "inventoryBatchId": {
+                  "column": "inventoryBatchId"
                 },
                 "inventoryItemId": {
                   "column": "inventoryItemId"
@@ -2284,6 +2451,112 @@
                 }
               ]
             },
+            "InventoryBatch": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "expiresAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "inventoryItemId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "quantityReceived": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false
+                },
+                "quantityRemaining": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false
+                },
+                "receivedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "InventoryBatch_inventoryItemId_idx_ddbb7ccf"
+                  },
+                  "source": {
+                    "columns": [
+                      "inventoryItemId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "InventoryBatch"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "InventoryItem"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "inventoryItemId",
+                    "expiresAt"
+                  ],
+                  "name": "InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b",
+                  "prefix": "InventoryBatch_inventoryItemId_expiresAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "inventoryItemId"
+                  ],
+                  "name": "InventoryBatch_inventoryItemId_idx_ddbb7ccf",
+                  "prefix": "InventoryBatch_inventoryItemId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "InventoryItem": {
               "columns": {
                 "createdAt": {
@@ -2901,6 +3174,11 @@
                   },
                   "nullable": false
                 },
+                "inventoryBatchId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
                 "inventoryItemId": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -2949,6 +3227,25 @@
                 }
               },
               "foreignKeys": [
+                {
+                  "index": {
+                    "name": "StockMovement_inventoryBatchId_idx_63a1298f"
+                  },
+                  "source": {
+                    "columns": [
+                      "inventoryBatchId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "StockMovement"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "InventoryBatch"
+                  }
+                },
                 {
                   "index": {
                     "name": "StockMovement_inventoryItemId_idx_ddbb7ccf"
@@ -3008,6 +3305,14 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "inventoryBatchId"
+                  ],
+                  "name": "StockMovement_inventoryBatchId_idx_63a1298f",
+                  "prefix": "StockMovement_inventoryBatchId_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "inventoryItemId",
@@ -3445,7 +3750,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "ad91c7656de57d13653777a42254792f097ef44c0915c1201944028b6e5296df"
+    "storageHash": "f48dc9ad4546ebd0cb4af355343de01275e1d6db5b2ff4445abb3b77f52e659e"
   },
   "execution": {
     "executionHash": "99e35eefe0229adc6cc370bcb1bf16158a671e659967d01cf0b5f353f3654231",

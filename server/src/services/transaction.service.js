@@ -1,51 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import AppError from '../exceptions/AppError.js'
-
-function parseDecimal(value) {
-  const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(String(value))
-  if (!match) {
-    throw new AppError('A stored decimal value is invalid', 500)
-  }
-
-  const fraction = match[3] || ''
-  const sign = match[1] === '-' ? -1n : 1n
-  return {
-    units: sign * BigInt(`${match[2]}${fraction}`),
-    scale: fraction.length,
-  }
-}
-
-function decimalToString({ units, scale }) {
-  const negative = units < 0n
-  const digits = (negative ? -units : units).toString().padStart(scale + 1, '0')
-  if (scale === 0) return `${negative ? '-' : ''}${digits}`
-
-  const integer = digits.slice(0, -scale)
-  const fraction = digits.slice(-scale).replace(/0+$/, '')
-  return `${negative ? '-' : ''}${integer}${fraction ? `.${fraction}` : ''}`
-}
-
-function alignDecimals(left, right) {
-  const scale = Math.max(left.scale, right.scale)
-  return {
-    left: left.units * 10n ** BigInt(scale - left.scale),
-    right: right.units * 10n ** BigInt(scale - right.scale),
-    scale,
-  }
-}
-
-function addDecimals(left, right) {
-  const aligned = alignDecimals(left, right)
-  return { units: aligned.left + aligned.right, scale: aligned.scale }
-}
-
-function subtractDecimals(left, right) {
-  const aligned = alignDecimals(left, right)
-  return { units: aligned.left - aligned.right, scale: aligned.scale }
-}
+import {
+  addDecimals,
+  alignDecimals,
+  decimalToString,
+  parseDecimal,
+  subtractDecimals,
+} from '../utils/decimal.js'
 
 function multiplyDecimal(value, multiplier) {
   return { units: value.units * BigInt(multiplier), scale: value.scale }
+}
+
+function minimumDecimal(left, right) {
+  const aligned = alignDecimals(left, right)
+  return aligned.left <= aligned.right ? left : right
 }
 
 function toMoneyCents(value) {
@@ -133,15 +102,93 @@ function createTransactionService({ getDb }) {
           }
 
           const stock = parseDecimal(item.stock)
-          const comparison = alignDecimals(stock, required)
-          if (comparison.left < comparison.right) {
-            throw new AppError(`Insufficient stock for ${item.name}`, 409)
+          const batchAllocations = []
+          let untrackedAllocation = { units: 0n, scale: 0 }
+
+          if (tx.orm.public.InventoryBatch) {
+            const aggregateComparison = alignDecimals(stock, required)
+            if (aggregateComparison.left < aggregateComparison.right) {
+              throw new AppError(`Insufficient stock for ${item.name}`, 409)
+            }
+
+            const batchCollection = tx.orm.public.InventoryBatch
+              .where({ inventoryItemId })
+            const aggregate = await batchCollection.aggregate((values) => ({
+              total: values.sum('quantityRemaining'),
+            }))
+            const batchStock = parseDecimal(aggregate.total ?? '0')
+            const residual = subtractDecimals(stock, batchStock)
+            if (residual.units < 0n) {
+              throw new AppError(
+                `Batch balances exceed aggregate stock for ${item.name}; reconcile inventory`,
+                409,
+              )
+            }
+            const untrackedStock =
+              residual.units > 0n ? residual : { units: 0n, scale: 0 }
+            const now = new Date()
+            const positiveQuantity = (batch) =>
+              batch.quantityRemaining.gt('0')
+            const datedBatches = await batchCollection
+              .where((batch) => batch.expiresAt.gt(now))
+              .where(positiveQuantity)
+              .forNoKeyUpdate()
+              .all()
+            const undatedBatches = await batchCollection
+              .where({ expiresAt: null })
+              .where(positiveQuantity)
+              .forNoKeyUpdate()
+              .all()
+            const batches = [...datedBatches, ...undatedBatches]
+            const usableBatches = batches.sort((left, right) => {
+              if (!left.expiresAt) return right.expiresAt ? 1 : 0
+              if (!right.expiresAt) return -1
+              return new Date(left.expiresAt) - new Date(right.expiresAt)
+            })
+
+            let remainingRequired = required
+            for (const batch of usableBatches) {
+              if (remainingRequired.units <= 0n) break
+              const remaining = parseDecimal(batch.quantityRemaining)
+              if (remaining.units <= 0n) continue
+
+              const consumed = minimumDecimal(remaining, remainingRequired)
+              batchAllocations.push({
+                batch,
+                consumed,
+                quantityRemaining: subtractDecimals(remaining, consumed),
+              })
+              remainingRequired = subtractDecimals(remainingRequired, consumed)
+            }
+
+            if (remainingRequired.units > 0n && untrackedStock.units > 0n) {
+              const untrackedAvailable = minimumDecimal(
+                remainingRequired,
+                untrackedStock,
+              )
+              untrackedAllocation = untrackedAvailable
+              remainingRequired = subtractDecimals(
+                remainingRequired,
+                untrackedAvailable,
+              )
+            }
+
+            if (remainingRequired.units > 0n) {
+              throw new AppError(`Insufficient stock for ${item.name}`, 409)
+            }
+          } else {
+            const comparison = alignDecimals(stock, required)
+            if (comparison.left < comparison.right) {
+              throw new AppError(`Insufficient stock for ${item.name}`, 409)
+            }
           }
 
           inventoryUpdates.push({
             item,
             required,
             stockAfter: subtractDecimals(stock, required),
+            batchAllocations,
+            untrackedAllocation,
           })
         }
 
@@ -173,18 +220,67 @@ function createTransactionService({ getDb }) {
           await tx.orm.public.InventoryItem
             .where({ id: update.item.id })
             .update({ stock: decimalToString(update.stockAfter) })
-          await tx.orm.public.StockMovement.create({
-            inventoryItemId: update.item.id,
-            userId,
-            transactionId: transaction.id,
-            type: 'SALE',
-            quantity: decimalToString({
-              units: -update.required.units,
-              scale: update.required.scale,
-            }),
-            stockBefore: decimalToString(parseDecimal(update.item.stock)),
-            stockAfter: decimalToString(update.stockAfter),
-          })
+
+          let movementStock = parseDecimal(update.item.stock)
+          if (update.batchAllocations.length > 0) {
+            for (const allocation of update.batchAllocations) {
+              const stockAfter = subtractDecimals(movementStock, allocation.consumed)
+              await tx.orm.public.InventoryBatch
+                .where({ id: allocation.batch.id })
+                .update({
+                  quantityRemaining: decimalToString(allocation.quantityRemaining),
+                })
+              await tx.orm.public.StockMovement.create({
+                inventoryItemId: update.item.id,
+                inventoryBatchId: allocation.batch.id,
+                userId,
+                transactionId: transaction.id,
+                type: 'SALE',
+                quantity: decimalToString({
+                  units: -allocation.consumed.units,
+                  scale: allocation.consumed.scale,
+                }),
+                stockBefore: decimalToString(movementStock),
+                stockAfter: decimalToString(stockAfter),
+              })
+              movementStock = stockAfter
+            }
+          }
+
+          if (update.untrackedAllocation.units > 0n) {
+            const stockAfter = subtractDecimals(
+              movementStock,
+              update.untrackedAllocation,
+            )
+            await tx.orm.public.StockMovement.create({
+              inventoryItemId: update.item.id,
+              userId,
+              transactionId: transaction.id,
+              type: 'SALE',
+              quantity: decimalToString({
+                units: -update.untrackedAllocation.units,
+                scale: update.untrackedAllocation.scale,
+              }),
+              stockBefore: decimalToString(movementStock),
+              stockAfter: decimalToString(stockAfter),
+            })
+            movementStock = stockAfter
+          }
+
+          if (update.batchAllocations.length === 0 && update.untrackedAllocation.units === 0n) {
+            await tx.orm.public.StockMovement.create({
+              inventoryItemId: update.item.id,
+              userId,
+              transactionId: transaction.id,
+              type: 'SALE',
+              quantity: decimalToString({
+                units: -update.required.units,
+                scale: update.required.scale,
+              }),
+              stockBefore: decimalToString(parseDecimal(update.item.stock)),
+              stockAfter: decimalToString(update.stockAfter),
+            })
+          }
         }
 
         return { ...transaction, details }

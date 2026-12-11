@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'ad91c7656de57d13653777a42254792f097ef44c0915c1201944028b6e5296df'>;
+  StorageHashBase<'f48dc9ad4546ebd0cb4af355343de01275e1d6db5b2ff4445abb3b77f52e659e'>;
 export type ExecutionHash =
   ExecutionHashBase<'99e35eefe0229adc6cc370bcb1bf16158a671e659967d01cf0b5f353f3654231'>;
 export type ProfileHash =
@@ -409,6 +409,18 @@ export namespace Models {
     inventoryItem: public_InventoryItem;
     readonly [RelationKeys]?: 'dailyForecast' | 'inventoryItem';
   };
+  export type public_InventoryBatch = {
+    createdAt: FieldOutputTypes['public']['InventoryBatch']['createdAt'];
+    expiresAt: FieldOutputTypes['public']['InventoryBatch']['expiresAt'];
+    id: FieldOutputTypes['public']['InventoryBatch']['id'];
+    inventoryItemId: FieldOutputTypes['public']['InventoryBatch']['inventoryItemId'];
+    quantityReceived: FieldOutputTypes['public']['InventoryBatch']['quantityReceived'];
+    quantityRemaining: FieldOutputTypes['public']['InventoryBatch']['quantityRemaining'];
+    receivedAt: FieldOutputTypes['public']['InventoryBatch']['receivedAt'];
+    inventoryItem: public_InventoryItem;
+    stockMovements: public_StockMovement[];
+    readonly [RelationKeys]?: 'inventoryItem' | 'stockMovements';
+  };
   export type public_InventoryItem = {
     createdAt: FieldOutputTypes['public']['InventoryItem']['createdAt'];
     id: FieldOutputTypes['public']['InventoryItem']['id'];
@@ -417,10 +429,11 @@ export namespace Models {
     stock: FieldOutputTypes['public']['InventoryItem']['stock'];
     unit: FieldOutputTypes['public']['InventoryItem']['unit'];
     updatedAt: FieldOutputTypes['public']['InventoryItem']['updatedAt'];
+    batches: public_InventoryBatch[];
     recipes: public_ProductRecipe[];
     stockForecasts: public_IngredientStockForecast[];
     stockMovements: public_StockMovement[];
-    readonly [RelationKeys]?: 'recipes' | 'stockForecasts' | 'stockMovements';
+    readonly [RelationKeys]?: 'batches' | 'recipes' | 'stockForecasts' | 'stockMovements';
   };
   export type public_PredictionStockFeedback = {
     comment: FieldOutputTypes['public']['PredictionStockFeedback']['comment'];
@@ -479,6 +492,7 @@ export namespace Models {
   export type public_StockMovement = {
     createdAt: FieldOutputTypes['public']['StockMovement']['createdAt'];
     id: FieldOutputTypes['public']['StockMovement']['id'];
+    inventoryBatchId: FieldOutputTypes['public']['StockMovement']['inventoryBatchId'];
     inventoryItemId: FieldOutputTypes['public']['StockMovement']['inventoryItemId'];
     notes: FieldOutputTypes['public']['StockMovement']['notes'];
     quantity: FieldOutputTypes['public']['StockMovement']['quantity'];
@@ -487,10 +501,11 @@ export namespace Models {
     transactionId: FieldOutputTypes['public']['StockMovement']['transactionId'];
     type: FieldOutputTypes['public']['StockMovement']['type'];
     userId: FieldOutputTypes['public']['StockMovement']['userId'];
+    inventoryBatch: public_InventoryBatch | null;
     inventoryItem: public_InventoryItem;
     transaction: public_Transaction | null;
     user: public_User;
-    readonly [RelationKeys]?: 'inventoryItem' | 'transaction' | 'user';
+    readonly [RelationKeys]?: 'inventoryBatch' | 'inventoryItem' | 'transaction' | 'user';
   };
   export type public_Transaction = {
     amountPaid: FieldOutputTypes['public']['Transaction']['amountPaid'];
@@ -542,6 +557,7 @@ export declare const models: {
     DailyForecast: Models.public_DailyForecast;
     DailyTransactionRecap: Models.public_DailyTransactionRecap;
     IngredientStockForecast: Models.public_IngredientStockForecast;
+    InventoryBatch: Models.public_InventoryBatch;
     InventoryItem: Models.public_InventoryItem;
     PredictionStockFeedback: Models.public_PredictionStockFeedback;
     Product: Models.public_Product;
@@ -875,6 +891,91 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'IngredientStockForecast';
+                    readonly columns: readonly ['inventoryItemId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'InventoryItem';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly InventoryBatch: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly expiresAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly inventoryItemId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly quantityReceived: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly quantityRemaining: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly receivedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b';
+                  readonly prefix: 'InventoryBatch_inventoryItemId_expiresAt_idx';
+                  readonly columns: readonly ['inventoryItemId', 'expiresAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'InventoryBatch_inventoryItemId_idx_ddbb7ccf';
+                  readonly prefix: 'InventoryBatch_inventoryItemId_idx';
+                  readonly columns: readonly ['inventoryItemId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'InventoryBatch';
                     readonly columns: readonly ['inventoryItemId'];
                   };
                   readonly target: {
@@ -1358,6 +1459,12 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly inventoryBatchId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly inventoryItemId: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -1411,6 +1518,12 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [
                 {
+                  readonly name: 'StockMovement_inventoryBatchId_idx_63a1298f';
+                  readonly prefix: 'StockMovement_inventoryBatchId_idx';
+                  readonly columns: readonly ['inventoryBatchId'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'StockMovement_inventoryItemId_createdAt_idx_e33c825e';
                   readonly prefix: 'StockMovement_inventoryItemId_createdAt_idx';
                   readonly columns: readonly ['inventoryItemId', 'createdAt'];
@@ -1436,6 +1549,18 @@ type ContractBase = Omit<
                 },
               ];
               foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'StockMovement';
+                    readonly columns: readonly ['inventoryBatchId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'InventoryBatch';
+                    readonly columns: readonly ['id'];
+                  };
+                },
                 {
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -1790,6 +1915,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'IngredientStockForecast';
     };
+    readonly InventoryBatch: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'InventoryBatch';
+    };
     readonly InventoryItem: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'InventoryItem';
@@ -2122,6 +2251,88 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly InventoryBatch: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly expiresAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly inventoryItemId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly quantityReceived: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly quantityRemaining: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly receivedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly inventoryItem: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'InventoryItem';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['inventoryItemId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly stockMovements: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'StockMovement';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['inventoryBatchId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'InventoryBatch';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly expiresAt: { readonly column: 'expiresAt' };
+                readonly id: { readonly column: 'id' };
+                readonly inventoryItemId: { readonly column: 'inventoryItemId' };
+                readonly quantityReceived: { readonly column: 'quantityReceived' };
+                readonly quantityRemaining: { readonly column: 'quantityRemaining' };
+                readonly receivedAt: { readonly column: 'receivedAt' };
+              };
+            };
+          };
           readonly InventoryItem: {
             readonly fields: {
               readonly createdAt: {
@@ -2162,6 +2373,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly batches: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'InventoryBatch';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['inventoryItemId'];
+                };
+              };
               readonly recipes: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2576,6 +2798,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly inventoryBatchId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly inventoryItemId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -2610,6 +2836,18 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly inventoryBatch: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'InventoryBatch';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['inventoryBatchId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
               readonly inventoryItem: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2650,6 +2888,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
+                readonly inventoryBatchId: { readonly column: 'inventoryBatchId' };
                 readonly inventoryItemId: { readonly column: 'inventoryItemId' };
                 readonly notes: { readonly column: 'notes' };
                 readonly quantity: { readonly column: 'quantity' };

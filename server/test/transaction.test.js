@@ -6,11 +6,12 @@ import express from 'express'
 import createTransactionRouter from '../src/routes/transaction.routes.js'
 import errorHandler from '../src/middlewares/errorHandler.js'
 
-function createTestApi({ role = 'employee' } = {}) {
+function createTestApi({ role = 'employee', inventoryBatches = [] } = {}) {
   const records = {
     products: [{ id: 7, name: 'Cincau', price: '12.50', isActive: true }],
     productRecipes: [{ id: 1, productId: 7, inventoryItemId: 3, quantity: '0.25' }],
     inventoryItems: [{ id: 3, name: 'Cincau', stock: '2' }],
+    inventoryBatches,
     transactions: [],
     transactionDetails: [],
     stockMovements: [],
@@ -20,6 +21,7 @@ function createTestApi({ role = 'employee' } = {}) {
     Product: 'products',
     ProductRecipe: 'productRecipes',
     InventoryItem: 'inventoryItems',
+    InventoryBatch: 'inventoryBatches',
     Transaction: 'transactions',
     TransactionDetail: 'transactionDetails',
     StockMovement: 'stockMovements',
@@ -28,26 +30,70 @@ function createTestApi({ role = 'employee' } = {}) {
   const models = Object.fromEntries(
     Object.entries(modelNames).map(([modelName, recordName]) => {
       const collection = records[recordName]
+      const createQuery = (conditions = []) => {
+        const matches = () =>
+          collection.filter((record) =>
+            conditions.every((condition) => {
+              if (typeof condition === 'object' && condition !== null) {
+                return Object.entries(condition).every(
+                  ([key, value]) => record[key] === value,
+                )
+              }
+
+              const expression = condition(
+                new Proxy(
+                  {},
+                  {
+                    get: (_target, key) => ({
+                      gt: (value) => ({ key, operator: 'gt', value }),
+                      eq: (value) => ({ key, operator: 'eq', value }),
+                    }),
+                  },
+                ),
+              )
+              const recordValue = record[expression.key]
+              const expected =
+                expression.value instanceof Date
+                  ? expression.value.getTime()
+                  : Number(expression.value)
+              const actual =
+                recordValue instanceof Date
+                  ? recordValue.getTime()
+                  : Number(recordValue)
+              return expression.operator === 'gt'
+                ? actual > expected
+                : recordValue === expression.value
+            }),
+          )
+        const query = {
+          where: (criteria) => createQuery([...conditions, criteria]),
+          first: async () => {
+            const record = matches()[0]
+            return record ? { ...record } : null
+          },
+          all: async () => matches(),
+          aggregate: async (project) =>
+            project({
+              sum: (field) => {
+                const total = matches().reduce(
+                  (sum, record) => sum + Number(record[field]),
+                  0,
+                )
+                return total === 0 ? null : total.toString()
+              },
+            }),
+          forNoKeyUpdate: () => query,
+          update: async (data) => {
+            for (const record of matches()) Object.assign(record, data)
+          },
+        }
+        return query
+      }
+
       return [
         modelName,
         {
-          where(criteria) {
-            const matches = () =>
-              collection.filter((record) =>
-                Object.entries(criteria).every(
-                  ([key, value]) => record[key] === value,
-                ),
-              )
-            const query = {
-              first: async () => matches()[0] || null,
-              all: async () => matches(),
-              forNoKeyUpdate: () => query,
-              update: async (data) => {
-                for (const record of matches()) Object.assign(record, data)
-              },
-            }
-            return query
-          },
+          where: (criteria) => createQuery([criteria]),
           create: async (data) => {
             const record = {
               id: collection.reduce((highest, item) => Math.max(highest, item.id), 0) + 1,
@@ -225,4 +271,88 @@ test('rejects transaction requests from admins', async (t) => {
 
   assert.equal(response.status, 403)
   assert.equal(api.records.transactions.length, 0)
+})
+
+test('rejects expired stock and consumes valid batches by earliest expiry', async (t) => {
+  const expiredApi = createTestApi({
+    inventoryBatches: [
+      {
+        id: 1,
+        inventoryItemId: 3,
+        quantityRemaining: '2',
+        expiresAt: new Date(Date.now() - 1000),
+      },
+    ],
+  })
+  await expiredApi.ready
+  t.after(() => new Promise((resolve) => expiredApi.server.close(resolve)))
+
+  const expiredResponse = await transactionRequest(expiredApi, '', {
+    items: [{ productId: 7, quantity: 1 }],
+    amountPaid: 12.5,
+    paymentMethod: 'CASH',
+  })
+  assert.equal(expiredResponse.status, 409)
+  assert.equal(expiredApi.records.transactions.length, 0)
+
+  const validApi = createTestApi({
+    inventoryBatches: [
+      {
+        id: 1,
+        inventoryItemId: 3,
+        quantityRemaining: '0.2',
+        expiresAt: new Date(Date.now() + 60000),
+      },
+      {
+        id: 2,
+        inventoryItemId: 3,
+        quantityRemaining: '1.8',
+        expiresAt: new Date(Date.now() + 86400000),
+      },
+    ],
+  })
+  await validApi.ready
+  t.after(() => new Promise((resolve) => validApi.server.close(resolve)))
+
+  const validResponse = await transactionRequest(validApi, '', {
+    items: [{ productId: 7, quantity: 1 }],
+    amountPaid: 12.5,
+    paymentMethod: 'CASH',
+  })
+  assert.equal(validResponse.status, 201)
+  assert.equal(validApi.records.inventoryBatches[0].quantityRemaining, '0')
+  assert.equal(validApi.records.inventoryBatches[1].quantityRemaining, '1.75')
+  assert.equal(validApi.records.stockMovements.length, 2)
+  assert.equal(validApi.records.stockMovements[0].inventoryBatchId, 1)
+  assert.equal(validApi.records.stockMovements[0].quantity, '-0.2')
+  assert.equal(validApi.records.stockMovements[0].stockBefore, '2')
+  assert.equal(validApi.records.stockMovements[0].stockAfter, '1.8')
+  assert.equal(validApi.records.stockMovements[1].stockBefore, '1.8')
+  assert.equal(validApi.records.stockMovements[1].stockAfter, '1.75')
+  assert.equal(
+    validApi.records.stockMovements.at(-1).stockAfter,
+    validApi.records.inventoryItems[0].stock,
+  )
+
+  const mismatchedApi = createTestApi({
+    inventoryBatches: [
+      {
+        id: 1,
+        inventoryItemId: 3,
+        quantityRemaining: '2',
+        expiresAt: new Date(Date.now() + 86400000),
+      },
+    ],
+  })
+  mismatchedApi.records.inventoryItems[0].stock = '1.5'
+  await mismatchedApi.ready
+  t.after(() => new Promise((resolve) => mismatchedApi.server.close(resolve)))
+
+  const mismatchedResponse = await transactionRequest(mismatchedApi, '', {
+    items: [{ productId: 7, quantity: 1 }],
+    amountPaid: 12.5,
+    paymentMethod: 'CASH',
+  })
+  assert.equal(mismatchedResponse.status, 409)
+  assert.equal(mismatchedApi.records.transactions.length, 0)
 })
