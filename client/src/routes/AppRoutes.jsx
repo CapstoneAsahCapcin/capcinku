@@ -1,43 +1,15 @@
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import AdminLayout from "../layouts/AdminLayout";
+import KaryawanLayout from "../layouts/KaryawanLayout";
 import KelolaAkun from "../pages/admin/KelolaAkun";
 import Peramalan from "../pages/admin/Peramalan";
 import Ringkasan from "../pages/admin/Ringkasan";
 import Stok from "../pages/admin/Stok";
+import Kasir from "../pages/karyawan/Kasir";
+import RiwayatTransaksi from "../pages/karyawan/RiwayatTransaksi";
+import FeedbackRamalan from "../pages/karyawan/FeedbackRamalan";
 
-function AdminLayout() {
-  return (
-    <main className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-6 sm:pt-8 pb-24 lg:pb-10 font-sans text-slate-800">
-      <Outlet />
-    </main>
-  );
-}
-
-function EmployeeLayout() {
-  return (
-    <main className="max-w-7xl mx-auto p-4 sm:p-6 pb-20 lg:pb-6">
-      <Outlet />
-    </main>
-  );
-}
-
-function EmployeePage({ page }) {
-  return (
-    <div className="bg-white border border-border-main rounded-2xl p-6 text-sm text-slate-600">
-      Placeholder Konten Karyawan:{" "}
-      <strong className="text-slate-900">{page}</strong>
-    </div>
-  );
-}
-
-function FeedbackRoute({ isModeMahir }) {
-  return isModeMahir ? (
-    <EmployeePage page="feedback" />
-  ) : (
-    <Navigate to="/karyawan/kasir" replace />
-  );
-}
-
-export default function AppRoutes({ isModeMahir }) {
+export default function AppRoutes({ isModeMahir = false }) {
   return (
     <Routes>
       <Route path="/admin" element={<AdminLayout />}>
@@ -47,15 +19,23 @@ export default function AppRoutes({ isModeMahir }) {
         <Route path="stok" element={<Stok />} />
         <Route path="kelola" element={<KelolaAkun />} />
       </Route>
-      <Route path="/karyawan" element={<EmployeeLayout />}>
+
+      <Route path="/karyawan" element={<KaryawanLayout />}>
         <Route index element={<Navigate to="kasir" replace />} />
-        <Route path="kasir" element={<EmployeePage page="kasir" />} />
-        <Route path="riwayat" element={<EmployeePage page="riwayat" />} />
+        <Route path="kasir" element={<Kasir />} />
+        <Route path="riwayat" element={<RiwayatTransaksi />} />
         <Route
           path="feedback"
-          element={<FeedbackRoute isModeMahir={isModeMahir} />}
+          element={
+            isModeMahir ? (
+              <FeedbackRamalan />
+            ) : (
+              <Navigate to="/karyawan/kasir" replace />
+            )
+          }
         />
       </Route>
+
       <Route path="*" element={<Navigate to="/admin/ringkasan" replace />} />
     </Routes>
   );

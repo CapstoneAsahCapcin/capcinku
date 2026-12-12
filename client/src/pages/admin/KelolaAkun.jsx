@@ -5,8 +5,6 @@ import {
   LuUser,
   LuPencil,
   LuTrash2,
-  LuEye,
-  LuEyeOff,
   LuTriangleAlert,
 } from "react-icons/lu";
 import AkunModal from "../../components/Admin/AkunModal";
@@ -14,52 +12,20 @@ import TombolInput from "../../components/Admin/TombolInput";
 import HeaderHalaman from "../../components/HeaderHalaman";
 import Tabel, { Td } from "../../components/Tabel";
 import FilterSearch from "../../components/FilterSearch";
+import { useToast } from "../../hooks/useToast";
+import { useMockData } from "../../services/datamock";
 
 const hasActiveAdmin = (accounts) =>
   accounts.some((acc) => acc.role === "admin" && acc.status === "Aktif");
 
-const TABLE_HEADERS = [
-  "Nama & Role",
-  "Username",
-  "Email",
-  "Sandi",
-  "Outlet",
-  "Status",
-  "Aksi",
-];
-
-const INITIAL_ACCOUNTS = Array.from({ length: 13 }, (_, i) => {
-  const isAdmin = i % 2 === 0 && i !== 12;
-  const num = String(Math.floor(i / 2) + 1).padStart(2, "0");
-
-  return isAdmin
-    ? {
-        id: `ADM-${num}`,
-        name: `Budi Hartono ${num}`,
-        role: "admin",
-        username: `admin.budi${num}`,
-        email: `budi${num}@capcinku.id`,
-        password: "admin123",
-        outlet: "Outlet UNAIR",
-        status: "Aktif",
-      }
-    : {
-        id: `KRY-${num}`,
-        name: `Siti Aminah ${num}`,
-        role: "karyawan",
-        username: `siti.aminah${num}`,
-        email: `siti.aminah${num}@capcinku.id`,
-        password: "kasir123",
-        outlet: "Outlet UNAIR",
-        status: "Aktif",
-      };
-});
+const TABLE_HEADERS = ["Username", "Role", "Email", "Status", "Aksi"];
 
 export default function KelolaAkun() {
-  const [accounts, setAccounts] = useState(INITIAL_ACCOUNTS);
+  const { data, updateData } = useMockData();
+  const { showToast } = useToast();
+  const accounts = data.accounts;
   const [filterRole, setFilterRole] = useState("all");
   const [search, setSearch] = useState("");
-  const [visiblePasswords, setVisiblePasswords] = useState({});
   const [modalState, setModalState] = useState({
     open: false,
     mode: "add",
@@ -83,15 +49,7 @@ export default function KelolaAkun() {
 
     const matchSearch =
       !keyword ||
-      [
-        acc.id,
-        acc.name,
-        roleLabel,
-        acc.username,
-        acc.email,
-        acc.outlet,
-        acc.status,
-      ].some((val) =>
+      [acc.id, acc.username, roleLabel, acc.email, acc.status].some((val) =>
         String(val ?? "")
           .toLowerCase()
           .includes(keyword),
@@ -100,14 +58,12 @@ export default function KelolaAkun() {
     return matchRole && matchSearch;
   });
 
-  const toggleShowPassword = (id) => {
-    setVisiblePasswords((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
   const handleSaveAccount = (formData) => {
+    const { password: _ignoredPassword, ...safeAccountData } = formData;
     let updatedAccounts;
+
     if (modalState.mode === "add") {
-      const prefix = formData.role === "admin" ? "ADM" : "KRY";
+      const prefix = safeAccountData.role === "admin" ? "ADM" : "KRY";
       const maxNum = accounts
         .filter((a) => a.id.startsWith(`${prefix}-`))
         .reduce(
@@ -118,11 +74,11 @@ export default function KelolaAkun() {
 
       updatedAccounts = [
         ...accounts,
-        { id: `${prefix}-${nextNum}`, ...formData },
+        { id: `${prefix}-${nextNum}`, ...safeAccountData },
       ];
     } else if (modalState.mode === "edit" && modalState.data) {
       updatedAccounts = accounts.map((acc) =>
-        acc.id === modalState.data.id ? { ...acc, ...formData } : acc,
+        acc.id === modalState.data.id ? { ...acc, ...safeAccountData } : acc,
       );
     }
 
@@ -130,8 +86,11 @@ export default function KelolaAkun() {
       return "Minimal harus ada 1 akun Admin aktif.";
     }
 
-    setAccounts(updatedAccounts);
+    updateData((current) => ({ ...current, accounts: updatedAccounts }));
     setModalState({ open: false, mode: "add", data: null });
+    showToast(
+      modalState.mode === "add" ? "Akun berhasil ditambahkan." : "Akun berhasil diperbarui.",
+    );
     return "";
   };
 
@@ -142,25 +101,27 @@ export default function KelolaAkun() {
     );
     if (!hasActiveAdmin(updatedAccounts)) {
       setDeleteError("Minimal harus ada 1 akun Admin aktif.");
+      showToast("Minimal harus ada 1 akun Admin aktif.", "error");
       return;
     }
-    setAccounts(updatedAccounts);
+    updateData((current) => ({ ...current, accounts: updatedAccounts }));
     setDeleteTarget(null);
     setDeleteError("");
+    showToast("Akun berhasil dihapus.");
   };
 
   const renderRoleBadge = (isAdmin) => (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold ${
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold ${
         isAdmin
           ? "bg-badge-ai-bg text-badge-ai-text"
           : "bg-brand-mint text-brand-primary"
       }`}
     >
       {isAdmin ? (
-        <LuShieldCheck className="w-3 h-3" />
+        <LuShieldCheck className="w-3 h-3 shrink-0" />
       ) : (
-        <LuUser className="w-3 h-3" />
+        <LuUser className="w-3 h-3 shrink-0" />
       )}
       {isAdmin ? "Admin" : "Karyawan"}
     </span>
@@ -178,43 +139,18 @@ export default function KelolaAkun() {
     </span>
   );
 
-  const renderPasswordBox = (acc) => {
-    const isPwdVisible = !!visiblePasswords[acc.id];
-    return (
-      <div className="inline-flex items-center gap-2 bg-surface-muted px-2.5 py-1 rounded-lg">
-        <span className="font-mono text-xs text-slate-800">
-          {isPwdVisible ? acc.password : "••••••••"}
-        </span>
-        <button
-          type="button"
-          onClick={() => toggleShowPassword(acc.id)}
-          title={isPwdVisible ? "Sembunyikan sandi" : "Lihat sandi"}
-          className="text-slate-500 hover:text-slate-900 cursor-pointer"
-        >
-          {isPwdVisible ? (
-            <LuEyeOff className="w-3.5 h-3.5" />
-          ) : (
-            <LuEye className="w-3.5 h-3.5" />
-          )}
-        </button>
-      </div>
-    );
-  };
-
   const renderActionButtons = (acc) => {
     const cannotDeleteAdmin =
-      acc.role === "admin" &&
-      acc.status === "Aktif" &&
-      activeAdminCount <= 1;
+      acc.role === "admin" && acc.status === "Aktif" && activeAdminCount <= 1;
     return (
       <div className="inline-flex items-center gap-2">
         <button
           type="button"
           onClick={() => setModalState({ open: true, mode: "edit", data: acc })}
-          title="Edit akun, username, email, atau sandi"
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-badge-tunai-bg hover:bg-brand-mint-hover text-brand-primary transition cursor-pointer"
+          title="Edit akun, username, email, atau reset sandi"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-badge-tunai-bg hover:bg-brand-mint-hover text-brand-primary transition cursor-pointer"
         >
-          <LuPencil className="w-3.5 h-3.5" />
+          <LuPencil className="w-3.5 h-3.5 shrink-0" />
           <span>Edit</span>
         </button>
         <button
@@ -229,13 +165,13 @@ export default function KelolaAkun() {
               ? "Tidak dapat dihapus: minimal harus ada 1 akun admin"
               : "Hapus akun"
           }
-          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
             cannotDeleteAdmin
               ? "bg-slate-100 text-slate-400 cursor-not-allowed"
               : "bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer"
           }`}
         >
-          <LuTrash2 className="w-3.5 h-3.5" />
+          <LuTrash2 className="w-3.5 h-3.5 shrink-0" />
           <span>Hapus</span>
         </button>
       </div>
@@ -246,7 +182,7 @@ export default function KelolaAkun() {
     <section className="space-y-6">
       <HeaderHalaman
         title="Kelola Akun Admin & Karyawan"
-        subtitle="Demo lokal: perubahan akun hanya dipertahankan selama sesi aplikasi dan belum disimpan ke backend."
+        subtitle="Kelola hak akses login, email, dan status akun untuk admin maupun kasir."
       >
         <TombolInput
           label="Tambah Akun Baru"
@@ -259,7 +195,7 @@ export default function KelolaAkun() {
       <FilterSearch
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Cari nama, role, username, email, outlet, atau status..."
+        searchPlaceholder="Cari username, role, email, atau status..."
         filters={[
           {
             key: "role",
@@ -281,45 +217,28 @@ export default function KelolaAkun() {
         emptyMessage="Tidak ada akun yang cocok dengan filter atau pencarian."
         mobileCard={(acc) => ({
           topLeft: {
-            label: "Nama & Role",
+            label: "Username",
             value: (
-              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                <span>{acc.name}</span>
-                {renderRoleBadge(acc.role === "admin")}
-              </div>
+              <span className="font-bold text-slate-900">{acc.username}</span>
             ),
           },
           topRight: {
-            label: "Status",
-            value: renderStatusBadge(acc.status),
-          },
-          bottomLeft: {
-            label: "Username",
-            value: <span className="font-mono text-xs">{acc.username}</span>,
+            label: "Role",
+            value: renderRoleBadge(acc.role === "admin"),
           },
           details: [
             { label: "Email", value: acc.email || "-" },
-            { label: "Sandi", value: renderPasswordBox(acc) },
-            { label: "Outlet", value: acc.outlet },
+            { label: "Status", value: renderStatusBadge(acc.status) },
             { label: "Aksi", value: renderActionButtons(acc) },
           ],
         })}
         renderRow={(acc) => (
           <tr key={acc.id} className="hover:bg-surface-card transition-colors">
-            <Td>
-              <div className="font-bold text-slate-900">{acc.name}</div>
-              <div className="mt-1">
-                {renderRoleBadge(acc.role === "admin")}
-              </div>
-            </Td>
-            <Td className="font-mono text-xs font-semibold text-slate-700">
-              {acc.username}
-            </Td>
+            <Td className="font-bold text-slate-900">{acc.username}</Td>
+            <Td>{renderRoleBadge(acc.role === "admin")}</Td>
             <Td className="text-xs text-slate-600">
               {acc.email || <span className="text-slate-400">-</span>}
             </Td>
-            <Td>{renderPasswordBox(acc)}</Td>
-            <Td className="text-xs text-slate-600">{acc.outlet}</Td>
             <Td>{renderStatusBadge(acc.status)}</Td>
             <Td className="!text-right">{renderActionButtons(acc)}</Td>
           </tr>
@@ -342,7 +261,7 @@ export default function KelolaAkun() {
           onClick={() => setDeleteTarget(null)}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 border border-border-main space-y-4"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 sm:p-6 border border-border-main space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">
@@ -354,8 +273,8 @@ export default function KelolaAkun() {
                   Hapus Akun?
                 </h3>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Akun <strong>{deleteTarget.name}</strong> (
-                  {deleteTarget.username}) akan dihapus permanen dan tidak bisa
+                  Akun <strong>{deleteTarget.username}</strong> (
+                  {deleteTarget.email}) akan dihapus permanen dan tidak bisa
                   digunakan untuk login lagi.
                 </p>
                 {deleteError && (
@@ -369,21 +288,21 @@ export default function KelolaAkun() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => {
                   setDeleteTarget(null);
                   setDeleteError("");
                 }}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-border-main rounded-lg hover:bg-surface-card transition cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-border-main rounded-xl hover:bg-surface-card transition cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg transition cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition cursor-pointer"
               >
                 Ya, Hapus Akun
               </button>

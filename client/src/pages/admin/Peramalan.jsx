@@ -1,9 +1,15 @@
-// src/components/admin/PeramalanTab.jsx
-import { useState } from "react";
 import { LuSparkles } from "react-icons/lu";
 import HeaderHalaman from "../../components/HeaderHalaman";
+import { useToast } from "../../hooks/useToast";
+import {
+  FORECAST_DEMAND_BY_WEATHER,
+  MOCK_TODAY,
+  WEATHER_OPTIONS,
+  useMockData,
+} from "../../services/datamock";
 
-const WEATHER_OPTIONS = ["Panas", "Cerah", "Mendung", "Hujan"];
+const formatGram = (amount) =>
+  `${new Intl.NumberFormat("id-ID").format(Number(amount) || 0)} gr`;
 
 function Opsi({ label, value, onChange, options = ["Ya", "Tidak"] }) {
   return (
@@ -20,7 +26,7 @@ function Opsi({ label, value, onChange, options = ["Ya", "Tidak"] }) {
             className={`py-2.5 px-3 text-xs rounded-xl transition cursor-pointer ${
               value === opt
                 ? "font-bold text-slate-900 bg-badge-tunai-bg border-2 border-brand-cta"
-                : "font-semibold text-slate-600 bg-white border border-border-main hover:bg-surface-card"
+                : "font-semibold text-slate-600 bg-white border border-border-main hover:bg-surface-card-hover"
             }`}
           >
             {opt}
@@ -32,48 +38,53 @@ function Opsi({ label, value, onChange, options = ["Ya", "Tidak"] }) {
 }
 
 export default function Peramalan() {
-  const [cuaca, setCuaca] = useState("Cerah");
-  const [liburUnair, setLiburUnair] = useState("Tidak");
-  const [liburIts, setLiburIts] = useState("Tidak");
-  const [prediction, setPrediction] = useState({
-    demand: 140,
-    restock: 85,
-    summary:
-      "Cuaca cerah & hari kerja aktif UNAIR mendorong kenaikan permintaan es cincau +15%. Rekomendasi: siapkan 140–150 porsi, pastikan restock bahan baku cincau sebelum pukul 10:00 pagi.",
-  });
+  const { data, updateData } = useMockData();
+  const { showToast } = useToast();
+  const { cuaca, liburUnair, liburIts, prediction } = data.forecast;
+  const totalActiveGram = data.stocks
+    .filter(
+      (stock) => stock.remainingQty > 0 && stock.expDate >= MOCK_TODAY,
+    )
+    .reduce((total, stock) => total + stock.remainingQty, 0);
+  const latestFeedback = data.feedback.at(-1);
+  const updateForecast = (updates) =>
+    updateData((current) => ({
+      ...current,
+      forecast: { ...current.forecast, ...updates },
+    }));
 
   const handleRunPrediction = () => {
-    const baseByWeather = { Panas: 165, Cerah: 140, Mendung: 115, Hujan: 85 };
-    let demand = baseByWeather[cuaca] ?? 140;
-    if (liburUnair === "Ya") demand -= 25;
-    if (liburIts === "Ya") demand -= 15;
-    demand = Math.max(40, demand);
+    let demandGram = FORECAST_DEMAND_BY_WEATHER[cuaca] ?? 21000;
+    if (liburUnair === "Ya") demandGram -= 3750;
+    if (liburIts === "Ya") demandGram -= 2250;
+    demandGram = Math.max(6000, demandGram);
 
-    const restock = Math.max(0, demand - 55);
+    const restockGram = Math.max(0, demandGram - totalActiveGram);
     const campusNote =
       liburUnair === "Ya" || liburIts === "Ya"
         ? "periode libur kampus menekan trafik mahasiswa"
         : "hari kerja aktif UNAIR & ITS menjaga permintaan tetap stabil";
 
-    setPrediction({
-      demand,
-      restock,
-      summary: `Cuaca ${cuaca.toLowerCase()} & ${campusNote}. Rekomendasi: siapkan ${demand}–${
-        demand + 10
-      } porsi, pastikan restock bahan baku cincau sebelum pukul 10:00 pagi.`,
+    updateForecast({
+      prediction: {
+        demandGram,
+        restockGram,
+        summary: `Cuaca ${cuaca.toLowerCase()} & ${campusNote}. Rekomendasi: siapkan ${formatGram(
+          demandGram,
+        )}–${formatGram(
+          demandGram + 1500,
+        )} cincau, pastikan restock bahan baku sebelum pukul 10:00 pagi.`,
+      },
     });
+    showToast("Prediksi berhasil diperbarui.");
   };
 
   return (
     <section className="space-y-6">
       <HeaderHalaman
         title="Peramalan Stok & Ringkasan AI"
-        subtitle="Atur parameter fitur sesuai data latih model lalu tekan Prediksi untuk melihat output perkiraan stok & ringkasan AI"
-      >
-        <span className="inline-flex items-center px-4 py-2 rounded-xl text-xs font-semibold bg-badge-ai-bg text-badge-ai-text border border-indigo-200 shadow-2xs w-fit">
-          Model Random Forest v2.4 + Gemini
-        </span>
-      </HeaderHalaman>
+        subtitle="Atur parameter fitur sesuai data latih model lalu tekan Prediksi untuk melihat output perkiraan gram cincau & ringkasan AI"
+      ></HeaderHalaman>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Form Parameter */}
@@ -91,11 +102,11 @@ export default function Peramalan() {
                 <button
                   key={item}
                   type="button"
-                  onClick={() => setCuaca(item)}
+                  onClick={() => updateForecast({ cuaca: item })}
                   className={`py-2.5 px-3 text-xs rounded-xl transition cursor-pointer ${
                     cuaca === item
                       ? "font-bold text-brand-primary bg-badge-tunai-bg border-2 border-brand-cta"
-                      : "font-semibold text-slate-600 bg-white border border-border-main hover:bg-surface-card"
+                      : "font-semibold text-slate-600 bg-white border border-border-main hover:bg-surface-card-hover"
                   }`}
                 >
                   {item}
@@ -107,10 +118,14 @@ export default function Peramalan() {
           <Opsi
             label="Libur UNAIR"
             value={liburUnair}
-            onChange={setLiburUnair}
+            onChange={(value) => updateForecast({ liburUnair: value })}
           />
 
-          <Opsi label="Libur ITS" value={liburIts} onChange={setLiburIts} />
+          <Opsi
+            label="Libur ITS"
+            value={liburIts}
+            onChange={(value) => updateForecast({ liburIts: value })}
+          />
 
           <div className="pt-2">
             <button
@@ -127,30 +142,33 @@ export default function Peramalan() {
         <div className="lg:col-span-6 space-y-6">
           <div className="bg-white rounded-2xl p-6 border border-border-main shadow-2xs">
             <h3 className="text-sm font-bold text-slate-900 mb-3">
-              Perkiraan Stok (Model Random Forest)
+              Perkiraan Kebutuhan Cincau (Model Random Forest)
             </h3>
             <div className="space-y-1">
               <div className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">
-                Perkiraan Stok:{" "}
+                Perkiraan Kebutuhan:{" "}
                 <span className="font-extrabold">
-                  {prediction.demand} Porsi
+                  {formatGram(prediction.demandGram)}
                 </span>
               </div>
               <div className="text-base md:text-lg font-bold text-brand-primary">
                 Rekomendasi Restock:{" "}
                 <span className="text-lg md:text-xl font-extrabold">
-                  +{prediction.restock} Porsi
+                  {prediction.restockGram > 0
+                    ? `+${formatGram(prediction.restockGram)}`
+                    : "Stok Cukup (0 gr)"}
                 </span>
               </div>
             </div>
-            <div className="mt-5 pt-3.5 border-t border-slate-100 text-xs text-slate-400 font-medium">
-              Model Random Forest v2.4 • Akurasi Historis 91.4%
+            <div className="mt-5 pt-3.5 border-t border-border-main text-xs text-slate-400 font-medium">
+              Sisa stok aktif saat ini: {formatGram(totalActiveGram)} • Model
+              Random Forest v2.4
             </div>
           </div>
 
           <div className="bg-white rounded-2xl p-6 border border-border-main shadow-2xs space-y-5">
             <div className="flex items-center gap-2">
-              <LuSparkles className="w-4 h-4 text-purple-600 shrink-0" />
+              <LuSparkles className="w-4 h-4 text-badge-ai-text shrink-0" />
               <h3 className="text-sm font-bold text-slate-900">
                 Ringkasan &amp; Saran AI Gemini
               </h3>
@@ -161,7 +179,7 @@ export default function Peramalan() {
                 <p className="text-xs text-slate-600 leading-relaxed font-medium">
                   {prediction.summary}
                 </p>
-                <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400">
+                <div className="mt-4 pt-3 border-t border-border-main text-[11px] text-slate-400">
                   Output Teks API Gemini
                 </div>
               </div>
@@ -177,7 +195,7 @@ export default function Peramalan() {
                         Status
                       </span>
                       <span className="text-xs font-bold text-brand-primary">
-                        Sesuai
+                        {latestFeedback?.status || "Belum ada"}
                       </span>
                     </div>
                     <div className="col-span-7">
@@ -185,13 +203,13 @@ export default function Peramalan() {
                         Catatan
                       </span>
                       <p className="text-[11px] text-slate-600 leading-tight">
-                        Ramai mahasiswa selesai kelas siang hari.
+                        {latestFeedback?.note || "Belum ada catatan feedback."}
                       </p>
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 pt-2 border-t border-slate-100 text-[10px] text-slate-400">
-                  Oleh: Siti Aminah • Tersinkronisasi
+                <div className="mt-3 pt-2 border-t border-border-main text-[10px] text-slate-400">
+                  Oleh: {latestFeedback?.author || "—"} • Tersinkronisasi
                 </div>
               </div>
             </div>

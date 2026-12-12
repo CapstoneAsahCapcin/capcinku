@@ -1,4 +1,3 @@
-// src/components/NavBar.jsx
 import {
   LuCupSoda,
   LuUser,
@@ -13,64 +12,56 @@ import {
   LuPackage,
 } from "react-icons/lu";
 import { NavLink } from "react-router-dom";
+import {
+  MOCK_ADMIN_NAME,
+  MOCK_CASHIER_NAME,
+  MOCK_DATE_TEXT,
+  MOCK_OUTLET,
+} from "../services/datamock";
 
-const ADMIN_TABS = [
-  {
-    id: "ringkasan",
-    to: "/admin/ringkasan",
-    label: "Ringkasan & Keuangan",
-    icon: LuChartColumn,
-  },
-  {
-    id: "peramalan",
-    to: "/admin/peramalan",
-    label: "Peramalan AI & Gemini",
-    icon: LuZap,
-  },
-  {
-    id: "stok",
-    to: "/admin/stok",
-    label: "Manajemen Stok & Produk",
-    icon: LuPackage,
-  },
-  { id: "kelola", to: "/admin/kelola", label: "Kelola Akun", icon: LuUsers },
-];
-
-const KARYAWAN_BASE_TABS = [
-  { id: "kasir", to: "/karyawan/kasir", label: "Kasir", icon: LuShoppingBag },
-  {
-    id: "riwayat",
-    to: "/karyawan/riwayat",
-    label: "Riwayat Transaksi",
-    icon: LuClipboardList,
-  },
-];
-
-const KARYAWAN_MAHIR_TAB = {
-  id: "feedback",
-  to: "/karyawan/feedback",
-  label: "Feedback Ramalan",
-  icon: LuMessageSquare,
+const TABS_BY_ROLE = {
+  admin: [
+    {
+      to: "/admin/ringkasan",
+      label: "Ringkasan & Keuangan",
+      icon: LuChartColumn,
+    },
+    { to: "/admin/peramalan", label: "Peramalan AI & Gemini", icon: LuZap },
+    { to: "/admin/stok", label: "Manajemen Stok & Produk", icon: LuPackage },
+    { to: "/admin/kelola", label: "Kelola Akun", icon: LuUsers },
+  ],
+  karyawan: [
+    { to: "/karyawan/kasir", label: "Kasir", icon: LuShoppingBag },
+    {
+      to: "/karyawan/riwayat",
+      label: "Riwayat Transaksi",
+      icon: LuClipboardList,
+    },
+    {
+      to: "/karyawan/feedback",
+      label: "Feedback Ramalan",
+      icon: LuMessageSquare,
+      mahirOnly: true,
+    },
+  ],
 };
 
 export default function NavBar({
-  role = "karyawan", // 'admin' | 'karyawan'
+  role = "karyawan",
   userName,
-  outlet = "Outlet UNAIR",
-  dateText = "Selasa, 20 November 2026",
+  outlet = MOCK_OUTLET,
+  dateText = MOCK_DATE_TEXT,
   isModeMahir = true,
   onToggleModeMahir,
-  activeTab,
   onLogout,
 }) {
   const isAdmin = role === "admin";
-  const displayName = userName || (isAdmin ? "Budi Hartono" : "Siti Aminah");
+  const displayName =
+    userName || (isAdmin ? MOCK_ADMIN_NAME : MOCK_CASHIER_NAME);
 
-  const tabs = isAdmin
-    ? ADMIN_TABS
-    : isModeMahir
-      ? [...KARYAWAN_BASE_TABS, KARYAWAN_MAHIR_TAB]
-      : KARYAWAN_BASE_TABS;
+  const tabs = (TABS_BY_ROLE[role] || []).filter(
+    (tab) => !tab.mahirOnly || isModeMahir,
+  );
 
   return (
     <>
@@ -94,7 +85,6 @@ export default function NavBar({
                 </div>
               </div>
 
-              {/* Tombol Keluar (HP < 640px) */}
               <button
                 type="button"
                 onClick={onLogout}
@@ -127,11 +117,8 @@ export default function NavBar({
                       : "bg-white/85 text-slate-900 border border-white/60"
                   }`}
                 >
-                  <span className="hidden md:inline">
-                    {isModeMahir ? "Mode Mahir" : "Mode Biasa"}
-                  </span>
-                  <span className="md:hidden">
-                    {isModeMahir ? "Mode Mahir" : "Mode Biasa"}
+                  <span>
+                    {isModeMahir ? "Mode Mahir (Aktif)" : "Mode Biasa"}
                   </span>
                   <button
                     type="button"
@@ -148,7 +135,6 @@ export default function NavBar({
                 </div>
               )}
 
-              {/* Tombol Keluar (Tablet & Desktop >= 640px) */}
               <button
                 type="button"
                 onClick={onLogout}
@@ -162,72 +148,61 @@ export default function NavBar({
           </div>
         </header>
 
-        {/* Sub-Navigation Tabs (Hanya Desktop >= 1024px) */}
+        {/* Sub-Navigation Tabs (Desktop >= 1024px) */}
         <nav className="hidden lg:block bg-white border-b border-border-main px-8">
           <div className="max-w-7xl mx-auto flex gap-8">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-
-              return (
-                <NavLink
-                  key={tab.id}
-                  to={tab.to}
-                  className={`flex items-center gap-2 py-3.5 px-1 text-sm whitespace-nowrap border-b-[3px] transition-all cursor-pointer ${
+            {tabs.map(({ to, label, icon: Icon, mahirOnly }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  `flex items-center gap-2 py-3.5 px-1 text-sm whitespace-nowrap border-b-[3px] transition-all cursor-pointer ${
                     isActive
                       ? "font-bold text-brand-primary border-brand-primary"
                       : "font-semibold text-slate-600 hover:text-slate-900 border-transparent"
-                  }`}
-                >
-                  {Icon && <Icon className="w-4 h-4 shrink-0" />}
-                  <span>{tab.label}</span>
-                  {tab.badge && (
-                    <span
-                      className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${tab.badge.className}`}
-                    >
-                      {tab.badge.text}
-                    </span>
-                  )}
-                </NavLink>
-              );
-            })}
+                  }`
+                }
+              >
+                {Icon && <Icon className="w-4 h-4 shrink-0" />}
+                <span>{label}</span>
+                {mahirOnly && (
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-badge-tunai-bg text-badge-tunai-text">
+                    Mode Mahir
+                  </span>
+                )}
+              </NavLink>
+            ))}
           </div>
         </nav>
       </div>
 
-      {/* Bottom Navigation Bar PWA (Hanya HP & Tablet < 1024px, Ikon Saja) */}
+      {/* Bottom Navigation Bar PWA (HP & Tablet < 1024px) */}
       <nav
         aria-label="Navigasi Bawah"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-border-main pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(0,0,0,0.04)]"
       >
         <div className="w-full flex items-center justify-around h-16 px-4 sm:px-12">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-
-            return (
-              <NavLink
-                key={tab.id}
-                to={tab.to}
-                title={tab.label}
-                aria-label={tab.label}
-                className="flex-1 flex items-center justify-center h-full cursor-pointer group"
-              >
+          {tabs.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              title={label}
+              aria-label={label}
+              className="flex-1 flex items-center justify-center h-full cursor-pointer group"
+            >
+              {({ isActive }) => (
                 <span
                   className={`relative flex items-center justify-center w-14 h-11 rounded-2xl transition-all ${
                     isActive
                       ? "bg-brand-mint text-brand-primary shadow-2xs"
-                      : "text-slate-500 group-hover:text-slate-900 group-hover:bg-slate-100/70"
+                      : "text-slate-500 group-hover:text-slate-900 group-hover:bg-surface-card-hover"
                   }`}
                 >
                   {Icon && <Icon className="w-6 h-6" />}
-                  {tab.badge && (
-                    <span className="absolute top-2 right-3 w-2 h-2 rounded-full bg-brand-cta ring-2 ring-white" />
-                  )}
                 </span>
-              </NavLink>
-            );
-          })}
+              )}
+            </NavLink>
+          ))}
         </div>
       </nav>
     </>

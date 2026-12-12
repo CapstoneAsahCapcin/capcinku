@@ -1,10 +1,9 @@
-// src/components/admin/AkunModal.jsx
 import { useState, useEffect } from "react";
 import { LuX, LuEye, LuEyeOff, LuChevronDown } from "react-icons/lu";
 
 export default function AkunModal({
   isOpen,
-  mode = "add", // 'add' | 'edit'
+  mode = "add",
   initialData = null,
   existingAccounts = [],
   activeAdminCount = 0,
@@ -12,19 +11,18 @@ export default function AkunModal({
   onSave,
 }) {
   const [form, setForm] = useState({
-    name: "",
     role: "karyawan",
     username: "",
     email: "",
     password: "",
-    outlet: "Outlet UNAIR",
     status: "Aktif",
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
+  const isEdit = mode === "edit";
   const isLastAdmin =
-    mode === "edit" &&
+    isEdit &&
     initialData?.role === "admin" &&
     initialData?.status === "Aktif" &&
     activeAdminCount <= 1;
@@ -34,28 +32,24 @@ export default function AkunModal({
     setError("");
     setShowPassword(false);
 
-    if (mode === "edit" && initialData) {
+    if (isEdit && initialData) {
       setForm({
-        name: initialData.name || "",
         role: initialData.role || "karyawan",
         username: initialData.username || "",
         email: initialData.email || "",
-        password: initialData.password || "",
-        outlet: initialData.outlet || "Outlet UNAIR",
+        password: "",
         status: initialData.status || "Aktif",
       });
     } else {
       setForm({
-        name: "",
         role: "karyawan",
         username: "",
         email: "",
         password: "",
-        outlet: "Outlet UNAIR",
         status: "Aktif",
       });
     }
-  }, [isOpen, mode, initialData]);
+  }, [isOpen, isEdit, initialData]);
 
   if (!isOpen) return null;
 
@@ -63,14 +57,14 @@ export default function AkunModal({
     e.preventDefault();
     const cleanUsername = form.username.trim();
     const cleanEmail = form.email.trim();
+    const cleanPassword = form.password.trim();
 
-    if (
-      !form.name.trim() ||
-      !cleanUsername ||
-      !cleanEmail ||
-      !form.password.trim()
-    ) {
-      setError("Nama, username, email, dan sandi wajib diisi.");
+    if (!cleanUsername || !cleanEmail || (!isEdit && !cleanPassword)) {
+      setError(
+        isEdit
+          ? "Username dan email wajib diisi."
+          : "Username, email, dan sandi wajib diisi.",
+      );
       return;
     }
 
@@ -96,9 +90,9 @@ export default function AkunModal({
 
     const saveError = onSave({
       ...form,
-      name: form.name.trim(),
       username: cleanUsername,
       email: cleanEmail,
+      ...(cleanPassword ? { password: cleanPassword } : {}),
     });
     if (saveError) setError(saveError);
   };
@@ -109,18 +103,25 @@ export default function AkunModal({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-[500px] max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:p-7 relative border border-border-main"
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-7 relative border border-border-main"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-          <h3 className="text-base font-bold text-slate-900">
-            {mode === "add" ? "Tambah Akun Baru" : "Edit Data Akun"}
-          </h3>
+        <div className="flex items-center justify-between pb-4 border-b border-border-main">
+          <div>
+            <h3 className="text-base sm:text-lg font-bold text-slate-900">
+              {isEdit ? "Edit Data Akun" : "Tambah Akun Baru"}
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isEdit
+                ? "Perbarui peran, identitas, atau atur ulang sandi pengguna."
+                : "Buat kredensial login baru untuk admin atau karyawan."}
+            </p>
+          </div>
           <button
             type="button"
             aria-label="Tutup Dialog"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 p-1 rounded-full hover:bg-surface-muted transition cursor-pointer"
+            className="text-slate-400 hover:text-slate-700 p-1.5 rounded-full hover:bg-surface-muted transition cursor-pointer shrink-0"
           >
             <LuX className="w-4 h-4 stroke-[2.5]" />
           </button>
@@ -128,7 +129,7 @@ export default function AkunModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           {error && (
-            <div className="p-3 rounded-xl bg-badge-warning-bg border border-amber-200 text-xs font-semibold text-badge-warning-text">
+            <div className="p-3 rounded-xl bg-badge-warning-bg border border-badge-warning-border text-xs font-semibold text-badge-warning-text">
               {error}
             </div>
           )}
@@ -136,7 +137,7 @@ export default function AkunModal({
           {/* Role & Status */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
                 Peran (Role)
               </label>
               <div className="relative">
@@ -144,7 +145,7 @@ export default function AkunModal({
                   value={form.role}
                   disabled={isLastAdmin}
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  className="w-full text-xs font-semibold text-slate-800 bg-white border border-border-main rounded-lg py-2.5 pl-3 pr-9 appearance-none focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted disabled:text-slate-500 cursor-pointer"
+                  className="w-full text-xs font-semibold text-slate-800 bg-white border border-border-main rounded-xl py-2.5 pl-3.5 pr-9 appearance-none focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted disabled:text-slate-500 cursor-pointer"
                 >
                   <option value="karyawan">Karyawan</option>
                   <option value="admin">Admin</option>
@@ -154,7 +155,7 @@ export default function AkunModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
                 Status Akun
               </label>
               <div className="relative">
@@ -162,7 +163,7 @@ export default function AkunModal({
                   value={form.status}
                   disabled={isLastAdmin}
                   onChange={(e) => setForm({ ...form, status: e.target.value })}
-                  className="w-full text-xs font-semibold text-slate-800 bg-white border border-border-main rounded-lg py-2.5 pl-3 pr-9 appearance-none focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted disabled:text-slate-500 cursor-pointer"
+                  className="w-full text-xs font-semibold text-slate-800 bg-white border border-border-main rounded-xl py-2.5 pl-3.5 pr-9 appearance-none focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted disabled:text-slate-500 cursor-pointer"
                 >
                   <option value="Aktif">Aktif</option>
                   <option value="Nonaktif">Nonaktif</option>
@@ -173,35 +174,16 @@ export default function AkunModal({
           </div>
 
           {isLastAdmin && (
-            <p className="text-[11px] text-amber-700 bg-badge-warning-bg px-3 py-1.5 rounded-lg">
+            <p className="text-[11px] text-badge-warning-text bg-badge-warning-bg border border-badge-warning-border px-3 py-2 rounded-xl">
               Minimal harus ada 1 akun Admin aktif. Role dan status tidak dapat
               diubah.
             </p>
           )}
 
-          {/* Nama Lengkap */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Nama Lengkap
-            </label>
-            <input
-              type="text"
-              required
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder={
-                form.role === "admin"
-                  ? "Contoh: Budi Hartono"
-                  : "Contoh: Siti Aminah"
-              }
-              className="w-full text-xs text-slate-800 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
-            />
-          </div>
-
           {/* Username & Email */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
                 Username
               </label>
               <input
@@ -210,12 +192,12 @@ export default function AkunModal({
                 value={form.username}
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
                 placeholder="Contoh: siti.kasir"
-                className="w-full text-xs text-slate-800 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 px-3.5 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
                 Email
               </label>
               <input
@@ -224,71 +206,61 @@ export default function AkunModal({
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 placeholder="nama@capcinku.id"
-                className="w-full text-xs text-slate-800 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 px-3.5 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
               />
             </div>
           </div>
 
-          {/* Sandi & Outlet */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Sandi (Password)
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  value={form.password}
-                  onChange={(e) =>
-                    setForm({ ...form, password: e.target.value })
-                  }
-                  placeholder="Masukkan sandi"
-                  className="w-full text-xs text-slate-800 bg-white border border-border-main rounded-lg py-2.5 pl-3 pr-9 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label="Tampilkan atau sembunyikan sandi"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                >
-                  {showPassword ? (
-                    <LuEyeOff className="w-4 h-4" />
-                  ) : (
-                    <LuEye className="w-4 h-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Outlet Penugasan
-              </label>
+          {/* Sandi Baru / Reset Sandi */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              {isEdit ? "Reset Sandi Baru" : "Sandi Login"}{" "}
+              {isEdit && (
+                <span className="text-slate-400 font-normal">(Opsional)</span>
+              )}
+            </label>
+            <div className="relative">
               <input
-                type="text"
-                value={form.outlet}
-                onChange={(e) => setForm({ ...form, outlet: e.target.value })}
-                placeholder="Outlet UNAIR"
-                className="w-full text-xs text-slate-800 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                type={showPassword ? "text" : "password"}
+                required={!isEdit}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder={
+                  isEdit
+                    ? "Kosongkan jika tidak ingin mengubah sandi"
+                    : "Masukkan sandi awal pengguna"
+                }
+                className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 pl-3.5 pr-10 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label="Tampilkan atau sembunyikan sandi"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                {showPassword ? (
+                  <LuEyeOff className="w-4 h-4" />
+                ) : (
+                  <LuEye className="w-4 h-4" />
+                )}
+              </button>
             </div>
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 pt-4 border-t border-border-main">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2 text-xs font-semibold text-slate-700 bg-white border border-border-main rounded-lg hover:bg-surface-card transition cursor-pointer"
+              className="w-full sm:w-auto px-5 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-border-main rounded-xl hover:bg-surface-card transition cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-bold text-white bg-brand-primary hover:bg-brand-primary-hover rounded-lg transition shadow-2xs cursor-pointer"
+              className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-white bg-brand-primary hover:bg-brand-primary-hover rounded-xl transition shadow-2xs cursor-pointer"
             >
-              {mode === "add" ? "Simpan Akun" : "Simpan Perubahan"}
+              {isEdit ? "Simpan Perubahan" : "Simpan Akun"}
             </button>
           </div>
         </form>

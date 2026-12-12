@@ -3,7 +3,9 @@ import { LuChevronDown, LuChevronUp } from "react-icons/lu";
 
 export function Td({ children, className = "" }) {
   return (
-    <td className={`py-4 px-5 whitespace-nowrap ${className}`}>{children}</td>
+    <td className={`py-3.5 px-4 sm:px-5 whitespace-nowrap ${className}`}>
+      {children}
+    </td>
   );
 }
 
@@ -11,38 +13,41 @@ function MobileAccordionCard({ card, isOpen, onToggle }) {
   const { topLeft, topRight, bottomLeft, details = [] } = card;
 
   return (
-    <div className="bg-white rounded-2xl border border-border-main shadow-2xs overflow-hidden">
+    <div className="bg-white rounded-2xl border border-border-main shadow-2xs overflow-hidden transition-colors">
       <button
         type="button"
         onClick={onToggle}
-        className="w-full p-4 flex items-center justify-between gap-3 text-left cursor-pointer"
+        aria-expanded={isOpen}
+        className={`w-full p-4 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+          isOpen ? "bg-brand-mint/35" : "hover:bg-brand-mint/25"
+        }`}
       >
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 flex-1">
-          <div>
-            <span className="text-[11px] text-slate-400 block">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 flex-1 min-w-0">
+          <div className="min-w-0">
+            <span className="text-[11px] font-medium text-slate-400 block">
               {topLeft.label}
             </span>
-            <div className="text-sm font-bold text-slate-900">
+            <div className="text-sm font-bold text-slate-900 truncate mt-0.5">
               {topLeft.value}
             </div>
           </div>
 
           {topRight && (
-            <div>
-              <span className="text-[11px] text-slate-400 block">
+            <div className="min-w-0 text-right">
+              <span className="text-[11px] font-medium text-slate-400 block">
                 {topRight.label}
               </span>
-              <div className="mt-0.5">{topRight.value}</div>
+              <div className="mt-0.5 flex justify-end">{topRight.value}</div>
             </div>
           )}
 
           {bottomLeft && (
-            <div className="col-span-2">
-              <span className="text-[11px] text-slate-400 block">
+            <div className="col-span-2 min-w-0 pt-1 border-t border-border-main/60 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-slate-500">
                 {bottomLeft.label}
               </span>
               <div
-                className={`text-sm font-bold ${
+                className={`text-sm font-extrabold tabular-nums truncate ${
                   bottomLeft.valueClass || "text-slate-900"
                 }`}
               >
@@ -52,22 +57,30 @@ function MobileAccordionCard({ card, isOpen, onToggle }) {
           )}
         </div>
 
-        {isOpen ? (
-          <LuChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
-        ) : (
-          <LuChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
-        )}
+        <span
+          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+            isOpen
+              ? "bg-brand-mint text-brand-primary"
+              : "bg-surface-card text-slate-500"
+          }`}
+        >
+          {isOpen ? (
+            <LuChevronUp className="w-4 h-4" />
+          ) : (
+            <LuChevronDown className="w-4 h-4" />
+          )}
+        </span>
       </button>
 
       {isOpen && details.length > 0 && (
-        <div className="px-4 pb-4 pt-3 border-t border-slate-100 space-y-3">
+        <div className="px-4 py-3.5 bg-brand-mint/15 border-t border-brand-mint-border/70 space-y-2.5">
           {details.map((row) => (
             <div
               key={row.label}
-              className="grid grid-cols-2 items-center gap-4"
+              className="flex items-start justify-between gap-4 text-xs"
             >
-              <span className="text-xs text-slate-500">{row.label}</span>
-              <div className="text-xs font-semibold text-slate-800">
+              <span className="text-slate-500 shrink-0">{row.label}</span>
+              <div className="font-semibold text-slate-800 text-right wrap-break-word">
                 {row.value}
               </div>
             </div>
@@ -86,7 +99,8 @@ export default function Tabel({
   getRowKey = (item, idx) => item.id ?? idx,
   emptyMessage = "Tidak ada data.",
   align = "left",
-  rightAlignLast = true,
+  headerAlign = "center",
+  rightAlignLast = false,
   itemsPerPage = 10,
 }) {
   const [openRows, setOpenRows] = useState({});
@@ -109,7 +123,7 @@ export default function Tabel({
 
   return (
     <div>
-      {/* Tampilan Mobile & Tablet (< 1024px) */}
+      {/* Mobile & Tablet (< 1024px) */}
       {mobileCard && (
         <div className="space-y-3 lg:hidden">
           {paginatedData.length === 0 ? (
@@ -132,7 +146,7 @@ export default function Tabel({
         </div>
       )}
 
-      {/* Tampilan Desktop (>= 1024px) */}
+      {/* Desktop (>= 1024px) */}
       <div
         className={`${mobileCard ? "hidden lg:block" : "block"} ${
           showPagination ? "rounded-t-2xl" : "rounded-2xl"
@@ -141,13 +155,13 @@ export default function Tabel({
         <div className="overflow-x-auto">
           <table className={`w-full ${tableAlign}`}>
             <thead>
-              <tr className="border-b border-border-main bg-surface-card text-slate-500 text-xs font-semibold uppercase tracking-wider">
+              <tr className="border-b border-brand-mint-border divide-x divide-brand-mint-border/70 bg-brand-mint/70 text-brand-primary text-xs font-bold uppercase tracking-wider">
                 {headers.map((header, idx) => {
                   const isLast = idx === headers.length - 1;
                   const alignClass =
                     isLast && rightAlignLast
                       ? "text-right"
-                      : align === "center"
+                      : headerAlign === "center" || align === "center"
                         ? "text-center"
                         : "";
 
@@ -159,7 +173,13 @@ export default function Tabel({
                 })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody
+              className={`divide-y divide-brand-mint-border/60 text-sm ${
+                paginatedData.length > 0
+                  ? "[&>tr]:divide-x [&>tr]:divide-brand-mint-border/50 [&>tr:nth-child(odd)]:bg-white [&>tr:nth-child(even)]:bg-brand-mint/20 [&>tr]:hover:bg-brand-mint/75 [&>tr]:hover:shadow-[inset_3px_0_0_var(--color-brand-primary)] [&>tr]:transition-colors"
+                  : ""
+              }`}
+            >
               {paginatedData.length === 0 ? (
                 <tr>
                   <td
@@ -179,32 +199,32 @@ export default function Tabel({
         </div>
       </div>
 
-      {/* Pagination (muncul otomatis jika data > 10) */}
+      {/* Pagination */}
       {showPagination && (
-        <div className="mt-3 lg:mt-0 px-5 py-3 bg-surface-card/60 border border-border-main lg:border-t-0 rounded-2xl lg:rounded-t-none flex flex-col sm:flex-row justify-between items-center gap-3">
-          <span className="text-xs text-slate-500">
+        <div className="mt-3 lg:mt-0 px-4 sm:px-5 py-3 bg-surface-card border border-border-main lg:border-t-0 rounded-2xl lg:rounded-t-none flex flex-col sm:flex-row justify-between items-center gap-3">
+          <span className="text-xs text-slate-600 tabular-nums">
             Menampilkan <strong>{startIndex + 1}</strong> -{" "}
             <strong>{Math.min(startIndex + itemsPerPage, data.length)}</strong>{" "}
             dari <strong>{data.length}</strong> data
           </span>
 
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2 text-xs sm:text-sm">
             <button
               type="button"
               onClick={() => setCurrentPage(Math.max(safePage - 1, 1))}
               disabled={safePage === 1}
-              className="px-3 py-1.5 rounded-lg border border-border-main bg-white text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-surface-card transition-all font-medium cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg border border-border-main bg-white text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed hover:bg-brand-mint/50 hover:border-brand-mint-border transition-colors font-semibold cursor-pointer"
             >
               Prev
             </button>
-            <span className="text-xs font-semibold text-brand-primary px-2">
+            <span className="text-xs font-bold text-brand-primary px-2 tabular-nums">
               {safePage} / {totalPages}
             </span>
             <button
               type="button"
               onClick={() => setCurrentPage(Math.min(safePage + 1, totalPages))}
               disabled={safePage === totalPages}
-              className="px-3 py-1.5 rounded-lg border border-border-main bg-white text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-surface-card transition-all font-medium cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg border border-border-main bg-white text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed hover:bg-brand-mint/50 hover:border-brand-mint-border transition-colors font-semibold cursor-pointer"
             >
               Next
             </button>

@@ -4,7 +4,7 @@
   /* Typography */
   --font-sans: "Inter", sans-serif;
 
-  /* Brand Primary & Buttons */
+  /* Brand Primary & Buttons (Hijau Utama) */
   --color-brand-primary: #126106;
   --color-brand-primary-hover: #0e4e05;
   --color-brand-cta: #18a85c;
@@ -21,20 +21,30 @@
   --color-brand-mint-hover: #bbf7d0;
   --color-brand-mint-border: #bbf7d0;
 
-  /* Badges & Status */
+  /* Badges & Status (Tanpa Ungu -> Teal & Biru Langit) */
   --color-badge-tunai-bg: #e1f9e8;
   --color-badge-tunai-text: #109638;
-  --color-badge-qris-bg: #eeebfc;
-  --color-badge-qris-text: #4f3ef5;
+  --color-badge-qris-bg: #ccfbf1;
+  --color-badge-qris-text: #0f766e;
   --color-badge-warning-bg: #fef7e7;
   --color-badge-warning-text: #b45309;
-  --color-badge-ai-bg: #eef2ff;
-  --color-badge-ai-text: #4338ca;
+  --color-badge-warning-border: #fde68a;
+  --color-badge-ai-bg: #e0f2fe;
+  --color-badge-ai-text: #0369a1;
   --color-status-success: #16a34a;
+
+  /* Danger & Expired */
+  --color-danger-primary: #dc2626;
+  --color-danger-primary-hover: #b91c1c;
+  --color-danger-bg: #fef2f2;
+  --color-danger-bg-hover: #fee2e2;
+  --color-danger-border: #fecaca;
+  --color-danger-text: #b91c1c;
 
   /* Backgrounds & Surfaces */
   --color-bg-main: #f8fafc;
   --color-surface-card: #f9fafb;
+  --color-surface-card-hover: #f3f4f6;
   --color-surface-muted: #f1f5f9;
   --color-border-main: #e5e7eb;
 }
