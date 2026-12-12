@@ -1,8 +1,8 @@
-const { after, before, test } = require('node:test')
-const assert = require('node:assert/strict')
-const { once } = require('node:events')
+import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
 
-const { app } = require('../index')
+import { app } from '../index.js'
 
 let server
 let baseUrl

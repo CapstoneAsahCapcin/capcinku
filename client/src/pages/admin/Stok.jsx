@@ -322,7 +322,9 @@ export default function Stok() {
     }
 
     setProdukModal({ open: false, product: null });
-    showToast(id ? "Menu berhasil diperbarui." : "Menu baru berhasil ditambahkan.");
+    showToast(
+      id ? "Menu berhasil diperbarui." : "Menu baru berhasil ditambahkan.",
+    );
     return "";
   };
 

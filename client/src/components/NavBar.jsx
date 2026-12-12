@@ -49,10 +49,12 @@ const TABS_BY_ROLE = {
 export default function NavBar({
   role = "karyawan",
   userName,
+
   outlet = MOCK_OUTLET,
   dateText = MOCK_DATE_TEXT,
   isModeMahir = true,
   onToggleModeMahir,
+
   onLogout,
 }) {
   const isAdmin = role === "admin";
@@ -80,7 +82,7 @@ export default function NavBar({
                     {isAdmin ? "Capcinku Admin" : "Capcinku Kasir"}
                   </h1>
                   <p className="text-[11px] sm:text-xs font-semibold text-slate-900/85 mt-0.5 truncate">
-                    {outlet} • {dateText}
+                    {outlet} • {currentDate("id-ID")}
                   </p>
                 </div>
               </div>

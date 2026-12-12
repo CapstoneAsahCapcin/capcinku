@@ -7,6 +7,7 @@ import {
   LuBanknote,
   LuQrCode,
 } from "react-icons/lu";
+
 import HeaderHalaman from "../../components/HeaderHalaman";
 import KartuStatistik, {
   GridKartuStatistik,
@@ -103,10 +104,7 @@ export default function Ringkasan() {
   const { totalSoldGram, targetSoldGram, paymentSummary, growthPercent } =
     data.dashboard;
   const totalActiveGram = data.stocks
-    .filter(
-      (stock) =>
-        stock.remainingQty > 0 && stock.expDate >= MOCK_TODAY,
-    )
+    .filter((stock) => stock.remainingQty > 0 && stock.expDate >= MOCK_TODAY)
     .reduce((total, stock) => total + stock.remainingQty, 0);
   const yesterdayStockGram = data.stocks
     .filter(
@@ -251,9 +249,10 @@ export default function Ringkasan() {
           <KartuPembayaran
             title="Pembayaran QRIS"
             amount={formatRupiah(paymentSummary.qris)}
-            count={paymentSummary.transactionCount - Math.round(
-              paymentSummary.transactionCount * (cashPercent / 100),
-            )}
+            count={
+              paymentSummary.transactionCount -
+              Math.round(paymentSummary.transactionCount * (cashPercent / 100))
+            }
             percentage={qrisPercent}
             amountColor="text-badge-qris-text"
             description="Masuk rekening usaha"

@@ -24,6 +24,7 @@ export default function KelolaAkun() {
   const { data, updateData } = useMockData();
   const { showToast } = useToast();
   const accounts = data.accounts;
+
   const [filterRole, setFilterRole] = useState("all");
   const [search, setSearch] = useState("");
   const [modalState, setModalState] = useState({
@@ -89,7 +90,9 @@ export default function KelolaAkun() {
     updateData((current) => ({ ...current, accounts: updatedAccounts }));
     setModalState({ open: false, mode: "add", data: null });
     showToast(
-      modalState.mode === "add" ? "Akun berhasil ditambahkan." : "Akun berhasil diperbarui.",
+      modalState.mode === "add"
+        ? "Akun berhasil ditambahkan."
+        : "Akun berhasil diperbarui.",
     );
     return "";
   };

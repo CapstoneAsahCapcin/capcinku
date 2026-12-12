@@ -1,10 +1,12 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AdminLayout from "../layouts/AdminLayout";
 import KaryawanLayout from "../layouts/KaryawanLayout";
+
 import KelolaAkun from "../pages/admin/KelolaAkun";
 import Peramalan from "../pages/admin/Peramalan";
 import Ringkasan from "../pages/admin/Ringkasan";
 import Stok from "../pages/admin/Stok";
+
 import Kasir from "../pages/karyawan/Kasir";
 import RiwayatTransaksi from "../pages/karyawan/RiwayatTransaksi";
 import FeedbackRamalan from "../pages/karyawan/FeedbackRamalan";

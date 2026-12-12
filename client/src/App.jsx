@@ -9,7 +9,9 @@ export default function App() {
   const [isModeMahir, setIsModeMahir] = useState(true);
   const location = useLocation();
   const navigate = useNavigate();
+
   const role = location.pathname.startsWith("/karyawan") ? "karyawan" : "admin";
+
   const activeTab = location.pathname.split("/").at(-1);
 
   const handleToggleMahir = () => {
