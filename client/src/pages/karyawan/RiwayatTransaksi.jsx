@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import HeaderHalaman from "../../components/HeaderHalaman";
 import FilterSearch from "../../components/FilterSearch";
 import Tabel, { Td } from "../../components/Tabel";
@@ -6,7 +6,43 @@ import KartuStatistik, {
   GridKartuStatistik,
 } from "../../components/KartuStatistik";
 import { useToast } from "../../hooks/useToast";
-import { MOCK_TODAY, useMockData } from "../../services/datamock";
+import { transactionApi } from "../../services/api";
+
+const SHIFT_TRX_KEY = "capcinku.shift-transactions.v1";
+const SHIFT_RECAP_KEY = "capcinku.shift-recap.v1";
+
+function getLocalTodayStr() {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function readTodayTransactions() {
+  try {
+    const todayStr = getLocalTodayStr();
+    const raw = localStorage.getItem(SHIFT_TRX_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((trx) => trx.date === todayStr)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function readTodayRecap() {
+  try {
+    const todayStr = getLocalTodayStr();
+    const raw = localStorage.getItem(SHIFT_RECAP_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed?.date === todayStr ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 const formatRupiah = (amount) =>
   new Intl.NumberFormat("id-ID", {
@@ -26,26 +62,68 @@ const TRANSAKSI_HEADERS = [
   "Total",
 ];
 
-export default function RiwayatTransaksi() {
-  const { data, updateData } = useMockData();
+export default function RiwayatTransaksi({ currentUser }) {
   const { showToast } = useToast();
-  const { transactions, shift } = data;
-  const { summary, info: shiftInfo, targetGram } = shift;
-  const [subTab, setSubTab] = useState("list"); // "list" | "rekap"
+  const [transactions, setTransactions] = useState(readTodayTransactions);
+  const [savedRecap, setSavedRecap] = useState(readTodayRecap);
+  const [subTab, setSubTab] = useState("list");
   const [search, setSearch] = useState("");
   const [filterMethod, setFilterMethod] = useState("all");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // State Rekap Tutup Kasir
-  const [actualCashDraft, setActualCashDraft] = useState(null);
-  const [shiftNoteDraft, setShiftNoteDraft] = useState(null);
-  const actualCash =
-    actualCashDraft?.baseValue === shift.actualCash
-      ? actualCashDraft.value
-      : shift.actualCash;
-  const shiftNote =
-    shiftNoteDraft?.baseValue === shift.note
-      ? shiftNoteDraft.value
-      : shift.note;
+  const [actualCash, setActualCash] = useState(
+    () => readTodayRecap()?.actualCash ?? "",
+  );
+  const [shiftNote, setShiftNote] = useState(
+    () => readTodayRecap()?.note ?? "",
+  );
+
+  useEffect(() => {
+    const handleStorage = (e) => {
+      if (e.key === SHIFT_TRX_KEY || e.key === null) {
+        setTransactions(readTodayTransactions());
+      }
+      if (e.key === SHIFT_RECAP_KEY || e.key === null) {
+        setSavedRecap(readTodayRecap());
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  const summary = useMemo(() => {
+    let omzet = 0;
+    let tunai = 0;
+    let qris = 0;
+    let totalGram = 0;
+
+    for (const trx of transactions) {
+      const total = Number(trx.total) || 0;
+      omzet += total;
+      if (trx.method === "QRIS") qris += total;
+      else tunai += total;
+      totalGram += Number(trx.totalGram) || 0;
+    }
+
+    return {
+      omzet,
+      tunai,
+      qris,
+      totalGram,
+      count: transactions.length,
+    };
+  }, [transactions]);
+
+  const shiftInfo = useMemo(() => {
+    const dateText = new Intl.DateTimeFormat("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(new Date());
+    const cashier = currentUser?.userName || "Kasir";
+    return `${dateText} • Shift Pegawai: ${cashier}`;
+  }, [currentUser]);
 
   const keyword = search.trim().toLowerCase();
 
@@ -60,53 +138,58 @@ export default function RiwayatTransaksi() {
   });
 
   const cashDiff = (Number(actualCash) || 0) - summary.tunai;
+  const unrecappedTrx = transactions.find((trx) => !trx.recapped);
 
-  const handleSaveRecap = (e) => {
+  const handleSaveRecap = async (e) => {
     e.preventDefault();
-    const tanggal = new Intl.DateTimeFormat("id-ID", {
-      weekday: "long",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(`${MOCK_TODAY}T00:00:00Z`));
-    const record = {
-      tanggal,
-      kasSistem: summary.tunai,
-      kasFisik: Number(actualCash) || 0,
-      qris: summary.qris,
-      catatan: shiftNote.trim(),
-    };
+    if (isSubmitting) return;
 
-    updateData((current) => {
-      const existing = current.dashboard.rekapUang.find(
-        (item) => item.tanggal === tanggal,
+    if (!unrecappedTrx) {
+      showToast(
+        transactions.length === 0
+          ? "Minimal harus ada 1 transaksi sebelum menyimpan rekap ke server."
+          : "Transaksi terakhir sudah direkap ke server.",
+        "error",
       );
-      const nextId =
-        current.dashboard.rekapUang.reduce(
-          (max, item) => Math.max(max, Number(item.id) || 0),
-          0,
-        ) + 1;
-      return {
-        ...current,
-        shift: {
-          ...current.shift,
-          actualCash: String(record.kasFisik),
-          note: record.catatan,
-        },
-        dashboard: {
-          ...current.dashboard,
-          rekapUang: existing
-            ? current.dashboard.rekapUang.map((item) =>
-                item.id === existing.id ? { ...item, ...record } : item,
-              )
-            : [{ ...record, id: nextId }, ...current.dashboard.rekapUang],
-        },
+      return;
+    }
+
+    const cashActualNum = Number(actualCash) || 0;
+    const trimmedNote = shiftNote.trim();
+
+    setIsSubmitting(true);
+    try {
+      await transactionApi.createRecap(unrecappedTrx.id, {
+        actualMoneyInCash: cashActualNum,
+        actualMoneyInCashless: summary.qris,
+        totalSales: summary.omzet,
+        recordedCashPayment: summary.tunai,
+        recordedCashlessPayment: summary.qris,
+        totalCincauSold: summary.totalGram,
+        ...(trimmedNote ? { note: trimmedNote } : {}),
+      });
+
+      const updatedTrx = transactions.map((trx) =>
+        trx.id === unrecappedTrx.id ? { ...trx, recapped: true } : trx,
+      );
+      localStorage.setItem(SHIFT_TRX_KEY, JSON.stringify(updatedTrx));
+      setTransactions(updatedTrx);
+
+      const recapRecord = {
+        date: getLocalTodayStr(),
+        transactionId: unrecappedTrx.id,
+        actualCash: String(cashActualNum),
+        note: trimmedNote,
       };
-    });
-    setActualCashDraft(null);
-    setShiftNoteDraft(null);
-    showToast("Rekap tutup kasir berhasil disimpan.");
+      localStorage.setItem(SHIFT_RECAP_KEY, JSON.stringify(recapRecord));
+      setSavedRecap(recapRecord);
+
+      showToast("Rekap tutup kasir berhasil dikirim ke server.");
+    } catch (error) {
+      showToast(error?.message || "Gagal menyimpan rekap ke server.", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const renderMethodBadge = (method) => (
@@ -123,7 +206,6 @@ export default function RiwayatTransaksi() {
 
   return (
     <section className="space-y-6">
-      {/* Header Halaman + Switcher Sub-Tab */}
       <HeaderHalaman
         title="Riwayat Transaksi & Rekap Shift"
         subtitle={shiftInfo}
@@ -155,17 +237,16 @@ export default function RiwayatTransaksi() {
         </div>
       </HeaderHalaman>
 
-      {/* SUB-TAB 1: PER PENJUALAN MASUK */}
       {subTab === "list" && (
         <div className="bg-white rounded-2xl p-4 sm:p-6 border border-border-main shadow-2xs space-y-5">
-          {/* Header & Filter */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border-main">
             <div>
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
                 Daftar Penjualan Masuk
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Menampilkan {filteredTransactions.length} transaksi masuk
+                Menampilkan {filteredTransactions.length} transaksi masuk hari
+                ini
               </p>
             </div>
 
@@ -190,11 +271,10 @@ export default function RiwayatTransaksi() {
             </div>
           </div>
 
-          {/* Tabel & Mobile Card */}
           <Tabel
             headers={TRANSAKSI_HEADERS}
             data={filteredTransactions}
-            emptyMessage="Tidak ada transaksi ditemukan."
+            emptyMessage="Belum ada transaksi masuk hari ini."
             mobileCard={(item) => ({
               topLeft: {
                 label: "Waktu Transaksi",
@@ -232,7 +312,6 @@ export default function RiwayatTransaksi() {
             )}
           />
 
-          {/* Bar Ringkasan Bawah */}
           <div className="p-4 rounded-xl bg-surface-card border border-border-main space-y-3">
             <span className="text-xs font-bold text-slate-800 block">
               Rekap 1 Hari Penuh
@@ -278,7 +357,6 @@ export default function RiwayatTransaksi() {
         </div>
       )}
 
-      {/* SUB-TAB 2: REKAP 1 HARI PENUH */}
       {subTab === "rekap" && (
         <div className="space-y-6">
           <GridKartuStatistik cols={4}>
@@ -301,7 +379,11 @@ export default function RiwayatTransaksi() {
             <KartuStatistik
               title="Total Cincau Terjual"
               value={formatGram(summary.totalGram)}
-              subtitle={`Target harian: ${formatGram(targetGram)}`}
+              subtitle={
+                savedRecap
+                  ? `Terakhir direkap (ID #${savedRecap.transactionId})`
+                  : "Terhitung otomatis dari transaksi"
+              }
               subColor="text-badge-tunai-text"
             />
           </GridKartuStatistik>
@@ -310,20 +392,17 @@ export default function RiwayatTransaksi() {
             onSubmit={handleSaveRecap}
             className="bg-white rounded-2xl p-4 sm:p-6 border border-border-main shadow-2xs space-y-5 sm:space-y-6"
           >
-            {/* Header Form */}
             <div className="pb-4 border-b border-border-main">
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
                 Laporan Tutup Kasir (Setor Kas Fisik Aktual)
               </h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                 Hitung uang tunai fisik di laci kasir saat pergantian/tutup
-                shift. Selisih akan langsung terpantau di Dashboard Admin.
+                shift lalu simpan ke server.
               </p>
             </div>
 
-            {/* Perbandingan Kas Sistem vs Kas Fisik Aktual */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Kas Sistem */}
               <div className="p-4 rounded-xl bg-surface-card border border-border-main flex flex-col justify-between">
                 <span className="text-xs font-bold text-slate-700">
                   Kas Tunai Tercatat Sistem
@@ -336,7 +415,6 @@ export default function RiwayatTransaksi() {
                 </span>
               </div>
 
-              {/* Input Kas Fisik Aktual */}
               <div className="p-4 rounded-xl bg-surface-card border border-border-main space-y-2">
                 <label
                   htmlFor="kas-aktual-input"
@@ -365,10 +443,7 @@ export default function RiwayatTransaksi() {
                       }
                       onChange={(e) => {
                         const digits = e.target.value.replace(/\D/g, "");
-                        setActualCashDraft({
-                          baseValue: shift.actualCash,
-                          value: digits,
-                        });
+                        setActualCash(digits);
                       }}
                       className="w-full pl-9 pr-3.5 py-2.5 text-right text-sm font-extrabold text-slate-900 bg-white border border-border-main rounded-xl focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
                     />
@@ -376,12 +451,7 @@ export default function RiwayatTransaksi() {
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setActualCashDraft({
-                        baseValue: shift.actualCash,
-                        value: String(summary.tunai),
-                      })
-                    }
+                    onClick={() => setActualCash(String(summary.tunai))}
                     className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-brand-mint hover:bg-brand-mint-hover text-brand-primary transition shrink-0 cursor-pointer"
                   >
                     Sesuai Sistem
@@ -394,7 +464,6 @@ export default function RiwayatTransaksi() {
               </div>
             </div>
 
-            {/* Catatan Shift */}
             <div className="space-y-1.5">
               <label
                 htmlFor="catatan-shift-input"
@@ -407,18 +476,12 @@ export default function RiwayatTransaksi() {
                 id="catatan-shift-input"
                 type="text"
                 value={shiftNote}
-                onChange={(e) =>
-                  setShiftNoteDraft({
-                    baseValue: shift.note,
-                    value: e.target.value,
-                  })
-                }
+                onChange={(e) => setShiftNote(e.target.value)}
                 placeholder="Contoh: Uang receh kembalian aman, tidak ada selisih."
                 className="w-full py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 bg-white border border-border-main rounded-xl focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
               />
             </div>
 
-            {/* Footer Status Selisih & Tombol Simpan */}
             <div className="pt-4 border-t border-border-main flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div
                 className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between sm:justify-start gap-2 ${
@@ -441,9 +504,10 @@ export default function RiwayatTransaksi() {
 
               <button
                 type="submit"
-                className="w-full sm:w-auto sm:min-w-48 py-3 px-6 rounded-xl text-xs sm:text-sm font-bold text-white bg-brand-primary hover:bg-brand-primary-hover transition shadow-2xs cursor-pointer"
+                disabled={isSubmitting || !unrecappedTrx}
+                className="w-full sm:w-auto sm:min-w-48 py-3 px-6 rounded-xl text-xs sm:text-sm font-bold text-white bg-brand-primary hover:bg-brand-primary-hover transition shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Simpan Rekap Harian
+                {isSubmitting ? "Menyimpan..." : "Simpan Rekap Harian"}
               </button>
             </div>
           </form>

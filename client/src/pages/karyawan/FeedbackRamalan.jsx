@@ -1,15 +1,47 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LuCheck } from "react-icons/lu";
 import HeaderHalaman from "../../components/HeaderHalaman";
 import KartuStatistik, {
   GridKartuStatistik,
 } from "../../components/KartuStatistik";
 import { useToast } from "../../hooks/useToast";
-import {
-  MOCK_CASHIER_NAME,
-  MOCK_OUTLET,
-  useMockData,
-} from "../../services/datamock";
+
+const SHIFT_TRX_KEY = "capcinku.shift-transactions.v1";
+const FORECAST_KEY = "capcinku.forecast.v1";
+const FEEDBACK_KEY = "capcinku.forecast-feedback.v1";
+
+function getLocalTodayStr() {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function readActualSoldGram() {
+  try {
+    const todayStr = getLocalTodayStr();
+    const raw = localStorage.getItem(SHIFT_TRX_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return 0;
+    return parsed
+      .filter((trx) => trx.date === todayStr)
+      .reduce((sum, trx) => sum + (Number(trx.totalGram) || 0), 0);
+  } catch {
+    return 0;
+  }
+}
+
+function readTargetAiGram() {
+  try {
+    const raw = localStorage.getItem(FORECAST_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Number(parsed?.prediction?.demandGram) || 0;
+  } catch {
+    return 0;
+  }
+}
 
 const formatGram = (amount) =>
   `${new Intl.NumberFormat("id-ID").format(Number(amount) || 0)} gr`;
@@ -20,45 +52,67 @@ const STATUS_OPTIONS = [
   { value: "Sisa Banyak", desc: "Banyak stok tersisa" },
 ];
 
-export default function FeedbackRamalan() {
-  const { data, updateData } = useMockData();
+export default function FeedbackRamalan({ currentUser }) {
   const { showToast } = useToast();
-  const targetAiGram = data.forecast.prediction.demandGram;
-  const actualSoldGram = data.dashboard.totalSoldGram;
-  const outlet = MOCK_OUTLET;
+  const [targetAiGram, setTargetAiGram] = useState(readTargetAiGram);
+  const [actualSoldGram, setActualSoldGram] = useState(readActualSoldGram);
   const [status, setStatus] = useState("Sesuai");
   const [note, setNote] = useState("");
 
-  const diffGram = actualSoldGram - targetAiGram;
+  useEffect(() => {
+    const handleStorage = (e) => {
+      if (e.key === SHIFT_TRX_KEY || e.key === null) {
+        setActualSoldGram(readActualSoldGram());
+      }
+      if (e.key === FORECAST_KEY || e.key === null) {
+        setTargetAiGram(readTargetAiGram());
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  const diffGram = useMemo(
+    () => actualSoldGram - targetAiGram,
+    [actualSoldGram, targetAiGram],
+  );
   const isNoteValid = note.trim().length > 0;
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!isNoteValid) return;
 
-    updateData((current) => ({
-      ...current,
-      feedback: [
-        ...current.feedback,
-        { status, note: note.trim(), author: MOCK_CASHIER_NAME },
-      ],
-    }));
-    setNote("");
-    showToast("Feedback berhasil dikirim dan tersinkronisasi ke Dashboard Admin.");
+    try {
+      const raw = localStorage.getItem(FEEDBACK_KEY);
+      const existing = raw ? JSON.parse(raw) : [];
+      const list = Array.isArray(existing) ? existing : [];
+      const newEntry = {
+        status,
+        note: note.trim(),
+        author: currentUser?.userName || "Karyawan",
+        date: getLocalTodayStr(),
+        createdAt: new Date().toISOString(),
+      };
+      localStorage.setItem(FEEDBACK_KEY, JSON.stringify([...list, newEntry]));
+      setNote("");
+      showToast("Feedback berhasil disimpan.");
+    } catch {
+      showToast("Gagal menyimpan feedback.", "error");
+    }
   };
 
   return (
     <div className="space-y-6">
       <HeaderHalaman
         title="Feedback Ramalan Penjualan"
-        subtitle={`Bantu model AI mempelajari kondisi lapangan ${outlet} secara langsung.`}
+        subtitle="Bantu evaluasi kesesuaian prediksi stok dengan kondisi lapangan hari ini."
       />
 
-      {/* Perbandingan Target AI vs Realisasi Gram (Seragam dengan KartuStatistik) */}
+      {/* Perbandingan Target AI vs Realisasi Gram */}
       <GridKartuStatistik cols={2}>
         <KartuStatistik
           title="Target Prediksi AI"
-          value={formatGram(targetAiGram)}
+          value={targetAiGram > 0 ? formatGram(targetAiGram) : "Belum diatur"}
           subtitle="Bahan Baku Utama: Cincau"
         />
         <KartuStatistik
@@ -66,17 +120,23 @@ export default function FeedbackRamalan() {
           value={formatGram(actualSoldGram)}
           valueColor="text-brand-primary"
           subtitle={
-            diffGram >= 0
-              ? `+${formatGram(diffGram)} di atas target`
-              : `${formatGram(Math.abs(diffGram))} di bawah target`
+            targetAiGram <= 0
+              ? "Tercatat dari transaksi kasir hari ini"
+              : diffGram >= 0
+                ? `+${formatGram(diffGram)} di atas target`
+                : `${formatGram(Math.abs(diffGram))} di bawah target`
           }
           subColor={
-            diffGram >= 0 ? "text-badge-tunai-text" : "text-badge-warning-text"
+            targetAiGram <= 0
+              ? "text-slate-500"
+              : diffGram >= 0
+                ? "text-badge-tunai-text"
+                : "text-badge-warning-text"
           }
         />
       </GridKartuStatistik>
 
-      {/* Card Form Full-Width Mengikuti Kontainer Halaman */}
+      {/* Card Form */}
       <form
         onSubmit={handleSubmit}
         className="bg-white rounded-2xl p-4 sm:p-6 border border-border-main shadow-2xs space-y-5 sm:space-y-6"
@@ -140,7 +200,7 @@ export default function FeedbackRamalan() {
           </div>
         </div>
 
-        {/* Catatan Kendala + Tag Cepat */}
+        {/* Catatan Kendala */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <label
@@ -166,7 +226,7 @@ export default function FeedbackRamalan() {
             required
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Pilih situasi cepat di atas atau tulis kondisi cuaca, keramaian, dan kendala stok hari ini..."
+            placeholder="Tulis kondisi cuaca, keramaian, dan kendala stok hari ini..."
             className="w-full p-3.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 bg-white border border-border-main rounded-xl focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary leading-relaxed"
           />
         </div>

@@ -17,7 +17,9 @@ import KartuStatistik, {
   GridKartuStatistik,
 } from "../../components/KartuStatistik";
 import { useToast } from "../../hooks/useToast";
-import { inventoryApi } from "../../services/api";
+import { apiRequest, inventoryApi } from "../../services/api";
+
+const SYNCED_PRODUCTS_KEY = "capcinku.synced-products.v1";
 
 const today = new Date();
 const TODAY_STR = [
@@ -68,6 +70,15 @@ const formatRupiah = (amount) =>
 const formatGram = (amount) =>
   `${new Intl.NumberFormat("id-ID").format(Number(amount) || 0)} gr`;
 
+const getUnitMultiplier = (unit) =>
+  ["kg", "kilogram"].includes(
+    String(unit || "")
+      .trim()
+      .toLowerCase(),
+  )
+    ? 1000
+    : 1;
+
 const MENU_HEADERS = [
   "ID",
   "Nama Menu",
@@ -84,6 +95,7 @@ export default function Stok() {
   const [products, setProducts] = useState([]);
   const [cincauStocks, setCincauStocks] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreatingItem, setIsCreatingItem] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [activeTab, setActiveTab] = useState("stok");
@@ -116,21 +128,29 @@ export default function Stok() {
             inventoryApi.getExpiryReport(),
             inventoryApi.getProducts(),
           ]);
+
         const cincau = itemResponse.inventoryItems.find((item) =>
           item.name.toLowerCase().includes("cincau"),
         );
+
         if (!cincau) {
-          throw new Error(
-            "Bahan inventaris bernama Cincau belum ada di database.",
-          );
+          if (active) {
+            setInventoryItem(null);
+            setCincauStocks([]);
+            setProducts([]);
+            setLoadError(
+              "Bahan inventaris bernama Cincau belum ada di database.",
+            );
+          }
+          return;
         }
 
-        const [movementResponse] = await Promise.all([
-          inventoryApi.getMovements({
-            inventoryItemId: cincau.id,
-            limit: 200,
-          }),
-        ]);
+        const multiplier = getUnitMultiplier(cincau.unit);
+        const movementResponse = await inventoryApi.getMovements({
+          inventoryItemId: cincau.id,
+          limit: 200,
+        });
+
         const stockReport = expiryResponse.items.find(
           (item) => item.inventoryItemId === cincau.id,
         );
@@ -143,22 +163,29 @@ export default function Stok() {
             )
             .map((movement) => [movement.inventoryBatchId, movement.notes]),
         );
+
         const stocks = (stockReport?.batches || []).map((batch) => ({
           id: batch.id,
           entryDate: batch.receivedAt.slice(0, 10),
           expDate: batch.expiresAt?.slice(0, 10) || "",
-          remainingQty: Number(batch.quantityRemaining),
+          remainingQty: Math.round(
+            Number(batch.quantityRemaining) * multiplier,
+          ),
           note: restockNotes.get(batch.id) || "",
-          condition: batch.status === "EXPIRED" ? "expired" : "today",
+          backendStatus: batch.status,
         }));
+
         const mappedProducts = productResponse.products.map((product) => {
           const cincauRecipe = product.recipes.find(
             (recipe) => recipe.inventoryItemId === cincau.id,
           );
-          const takaranGram = Number(cincauRecipe?.quantity) || 0;
+          const takaranGram = Math.round(
+            (Number(cincauRecipe?.quantity) || 0) * multiplier,
+          );
           return {
             ...product,
             id: product.id,
+            price: Number(product.price) || 0,
             size: !takaranGram
               ? "-"
               : takaranGram <= 100
@@ -170,6 +197,13 @@ export default function Stok() {
             status: product.isActive ? "Aktif" : "Nonaktif",
           };
         });
+
+        localStorage.setItem(
+          SYNCED_PRODUCTS_KEY,
+          JSON.stringify(
+            mappedProducts.filter((p) => p.isActive && p.takaranGram > 0),
+          ),
+        );
 
         if (active) {
           setInventoryItem(cincau);
@@ -193,6 +227,24 @@ export default function Stok() {
     };
   }, [refreshKey]);
 
+  const handleCreateCincauItem = async () => {
+    setIsCreatingItem(true);
+    try {
+      const body = { name: "Cincau", unit: "gr", shelfLifeDays: 3 };
+      if (inventoryApi.createItem) {
+        await inventoryApi.createItem(body);
+      } else {
+        await apiRequest("/api/inventory/items", { method: "POST", body });
+      }
+      showToast("Bahan inventaris Cincau berhasil dibuat.");
+      setRefreshKey((key) => key + 1);
+    } catch (error) {
+      showToast(error?.message || "Gagal membuat bahan Cincau.", "error");
+    } finally {
+      setIsCreatingItem(false);
+    }
+  };
+
   const handleSwitchTab = (tab) => {
     setActiveTab(tab);
     setSearch("");
@@ -200,17 +252,16 @@ export default function Stok() {
 
   const enrichedStocks = useMemo(() => {
     return [...cincauStocks]
-      .sort(
-        (a, b) => b.entryDate.localeCompare(a.entryDate) || b.id - a.id,
-      )
+      .sort((a, b) => b.entryDate.localeCompare(a.entryDate) || b.id - a.id)
       .map((s) => {
         const daysLeft = s.expDate ? diffDays(TODAY_STR, s.expDate) : null;
-        const condition =
-          daysLeft !== null && daysLeft < 0
-            ? "expired"
-            : s.entryDate < TODAY_STR
-              ? "yesterday"
-              : "today";
+        const isExpired =
+          s.backendStatus === "EXPIRED" || (daysLeft !== null && daysLeft < 0);
+        const condition = isExpired
+          ? "expired"
+          : s.entryDate < TODAY_STR
+            ? "yesterday"
+            : "today";
 
         return {
           ...s,
@@ -279,15 +330,19 @@ export default function Stok() {
   });
 
   const handleSaveTambahStok = async (form) => {
-    const qtyNum = Number(form.qty) || 0;
-    if (qtyNum <= 0) return "Jumlah cincau masuk harus lebih dari 0 gram.";
+    const qtyGram = Number(form.qty) || 0;
+    if (qtyGram <= 0) return "Jumlah cincau masuk harus lebih dari 0 gram.";
     if (!inventoryItem) return "Bahan cincau belum tersedia di server.";
+
+    const multiplier = getUnitMultiplier(inventoryItem.unit);
 
     try {
       await inventoryApi.restock(inventoryItem.id, {
-        quantity: qtyNum,
-        expiresAt: form.exp || null,
-        notes: form.note.trim() || null,
+        quantity: qtyGram / multiplier,
+        expiresAt: form.exp
+          ? new Date(`${form.exp}T23:59:59.999Z`).toISOString()
+          : null,
+        notes: form.note?.trim() || null,
       });
       setTambahStokOpen(false);
       setRefreshKey((key) => key + 1);
@@ -299,10 +354,13 @@ export default function Stok() {
   };
 
   const handleSaveHapusStok = async ({ stockId, discardQty, reason }) => {
+    if (!inventoryItem) return "Bahan cincau belum tersedia di server.";
+    const multiplier = getUnitMultiplier(inventoryItem.unit);
+
     try {
       await inventoryApi.discardBatch(stockId, {
-        quantity: discardQty,
-        notes: reason,
+        quantity: Number(discardQty) / multiplier,
+        notes: reason?.trim() || null,
       });
       setHapusModal({ open: false, stockItem: null });
       setRefreshKey((key) => key + 1);
@@ -316,18 +374,14 @@ export default function Stok() {
   const handleSaveProduk = async ({ id, name, takaranGram, price, status }) => {
     if (!inventoryItem) return "Bahan cincau belum tersedia di server.";
     const duplicate = products.some(
-      (p) => p.name.toLowerCase() === name.toLowerCase() && p.id !== id,
+      (p) => p.name.toLowerCase() === name.trim().toLowerCase() && p.id !== id,
     );
     if (duplicate) return "Nama menu sudah terdaftar.";
 
     const currentProduct = products.find((product) => product.id === id);
     if (id && !currentProduct) return "Menu tidak ditemukan di server.";
-    if (id && !currentProduct.recipes.some(
-      (recipe) => recipe.inventoryItemId === inventoryItem.id,
-    )) {
-      return "Menu ini belum memiliki resep bahan Cincau.";
-    }
 
+    const multiplier = getUnitMultiplier(inventoryItem.unit);
     const recipes = [
       ...(currentProduct?.recipes || [])
         .filter((recipe) => recipe.inventoryItemId !== inventoryItem.id)
@@ -335,13 +389,16 @@ export default function Stok() {
           inventoryItemId: recipe.inventoryItemId,
           quantity: Number(recipe.quantity),
         })),
-      { inventoryItemId: inventoryItem.id, quantity: takaranGram },
+      {
+        inventoryItemId: inventoryItem.id,
+        quantity: Number(takaranGram) / multiplier,
+      },
     ];
 
     try {
       const body = {
-        name,
-        price,
+        name: name.trim(),
+        price: Number(price),
         isActive: status === "Aktif",
         recipes,
       };
@@ -475,16 +532,28 @@ export default function Stok() {
       </SectionHeader>
 
       {loadError && (
-        <p
+        <div
           role="alert"
-          className="rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger-text"
+          className="rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger-text flex flex-wrap items-center justify-between gap-3"
         >
-          {loadError}
-        </p>
+          <span>{loadError}</span>
+          {!inventoryItem && !isLoading && (
+            <button
+              type="button"
+              disabled={isCreatingItem}
+              onClick={handleCreateCincauItem}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-primary text-white hover:bg-brand-primary-hover disabled:opacity-60 cursor-pointer"
+            >
+              {isCreatingItem ? "Membuat..." : "Buat Bahan Cincau"}
+            </button>
+          )}
+        </div>
       )}
 
       {isLoading && (
-        <p className="text-sm text-slate-500">Memuat inventaris dari server...</p>
+        <p className="text-sm text-slate-500">
+          Memuat inventaris dari server...
+        </p>
       )}
 
       {/* Kartu Ringkasan Stok Aktif & Kedaluwarsa */}
@@ -603,33 +672,33 @@ export default function Stok() {
               };
             }}
             renderRow={(item) => (
-                <tr key={item.id}>
-                  <Td>
-                    <div className="font-bold text-slate-900">
-                      {item.relativeDay}
-                    </div>
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      {formatDateID(item.entryDate)}
-                      {item.note ? ` • ${item.note}` : ""}
-                    </div>
-                  </Td>
-                  <Td>
-                    <span className="text-sm font-bold text-slate-900">
-                      {formatGram(item.remainingQty)}
-                    </span>
-                  </Td>
-                  <Td>
-                    <div className="text-xs font-semibold text-slate-800">
-                      {formatDateID(item.expDate)}
-                    </div>
-                    <div className="mt-0.5">
-                      {renderExpSubLabel(item.daysLeft)}
-                    </div>
-                  </Td>
-                  <Td>{renderStatusBadge(item)}</Td>
-                  <Td className="text-right">{renderAksiButtons(item)}</Td>
-                </tr>
-              )}
+              <tr key={item.id}>
+                <Td>
+                  <div className="font-bold text-slate-900">
+                    {item.relativeDay}
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">
+                    {formatDateID(item.entryDate)}
+                    {item.note ? ` • ${item.note}` : ""}
+                  </div>
+                </Td>
+                <Td>
+                  <span className="text-sm font-bold text-slate-900">
+                    {formatGram(item.remainingQty)}
+                  </span>
+                </Td>
+                <Td>
+                  <div className="text-xs font-semibold text-slate-800">
+                    {formatDateID(item.expDate)}
+                  </div>
+                  <div className="mt-0.5">
+                    {renderExpSubLabel(item.daysLeft)}
+                  </div>
+                </Td>
+                <Td>{renderStatusBadge(item)}</Td>
+                <Td className="text-right">{renderAksiButtons(item)}</Td>
+              </tr>
+            )}
           />
         </div>
       )}

@@ -1,12 +1,78 @@
+import { useEffect, useState } from "react";
 import { LuSparkles } from "react-icons/lu";
 import HeaderHalaman from "../../components/HeaderHalaman";
 import { useToast } from "../../hooks/useToast";
-import {
-  FORECAST_DEMAND_BY_WEATHER,
-  MOCK_TODAY,
-  WEATHER_OPTIONS,
-  useMockData,
-} from "../../services/datamock";
+import { inventoryApi } from "../../services/api";
+
+const FORECAST_KEY = "capcinku.forecast.v1";
+const FEEDBACK_KEY = "capcinku.forecast-feedback.v1";
+
+const WEATHER_OPTIONS = ["Cerah", "Berawan", "Mendung", "Hujan"];
+
+const FORECAST_DEMAND_BY_WEATHER = {
+  Cerah: 24000,
+  Berawan: 21000,
+  Mendung: 18500,
+  Hujan: 15000,
+};
+
+const DEFAULT_FORECAST = {
+  cuaca: "Cerah",
+  liburUnair: "Tidak",
+  liburIts: "Tidak",
+  prediction: {
+    demandGram: 0,
+    restockGram: 0,
+    summary:
+      "Atur parameter cuaca dan status libur kampus lalu tekan Prediksi untuk melihat rekomendasi kebutuhan cincau.",
+  },
+};
+
+function getLocalTodayStr() {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+const getUnitMultiplier = (unit) =>
+  ["kg", "kilogram"].includes(
+    String(unit || "")
+      .trim()
+      .toLowerCase(),
+  )
+    ? 1000
+    : 1;
+
+function readSavedForecast() {
+  try {
+    const raw = localStorage.getItem(FORECAST_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== "object") return DEFAULT_FORECAST;
+    return {
+      ...DEFAULT_FORECAST,
+      ...parsed,
+      prediction: {
+        ...DEFAULT_FORECAST.prediction,
+        ...(parsed.prediction || {}),
+      },
+    };
+  } catch {
+    return DEFAULT_FORECAST;
+  }
+}
+
+function readLatestFeedback() {
+  try {
+    const raw = localStorage.getItem(FEEDBACK_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed.at(-1) : null;
+  } catch {
+    return null;
+  }
+}
 
 const formatGram = (amount) =>
   `${new Intl.NumberFormat("id-ID").format(Number(amount) || 0)} gr`;
@@ -38,20 +104,89 @@ function Opsi({ label, value, onChange, options = ["Ya", "Tidak"] }) {
 }
 
 export default function Peramalan() {
-  const { data, updateData } = useMockData();
   const { showToast } = useToast();
-  const { cuaca, liburUnair, liburIts, prediction } = data.forecast;
-  const totalActiveGram = data.stocks
-    .filter(
-      (stock) => stock.remainingQty > 0 && stock.expDate >= MOCK_TODAY,
-    )
-    .reduce((total, stock) => total + stock.remainingQty, 0);
-  const latestFeedback = data.feedback.at(-1);
-  const updateForecast = (updates) =>
-    updateData((current) => ({
-      ...current,
-      forecast: { ...current.forecast, ...updates },
-    }));
+  const [forecast, setForecast] = useState(readSavedForecast);
+  const [latestFeedback, setLatestFeedback] = useState(readLatestFeedback);
+  const [totalActiveGram, setTotalActiveGram] = useState(0);
+  const [isLoadingStock, setIsLoadingStock] = useState(true);
+  const [stockError, setStockError] = useState("");
+
+  const { cuaca, liburUnair, liburIts, prediction } = forecast;
+
+  useEffect(() => {
+    const handleStorage = (e) => {
+      if (e.key === FEEDBACK_KEY || e.key === null) {
+        setLatestFeedback(readLatestFeedback());
+      }
+      if (e.key === FORECAST_KEY || e.key === null) {
+        setForecast(readSavedForecast());
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadActiveStock() {
+      setIsLoadingStock(true);
+      setStockError("");
+      try {
+        const [itemRes, expiryRes] = await Promise.all([
+          inventoryApi.getItems(),
+          inventoryApi.getExpiryReport(),
+        ]);
+
+        const cincau = itemRes.inventoryItems.find((item) =>
+          item.name.toLowerCase().includes("cincau"),
+        );
+
+        if (!cincau) {
+          if (active) {
+            setTotalActiveGram(0);
+            setStockError("Bahan inventaris Cincau belum tersedia di server.");
+          }
+          return;
+        }
+
+        const multiplier = getUnitMultiplier(cincau.unit);
+        const todayStr = getLocalTodayStr();
+        const stockReport = expiryRes.items.find(
+          (item) => item.inventoryItemId === cincau.id,
+        );
+
+        const activeGr = (stockReport?.batches || []).reduce((sum, batch) => {
+          const qty = Math.round(Number(batch.quantityRemaining) * multiplier);
+          const expDate = batch.expiresAt ? batch.expiresAt.slice(0, 10) : "";
+          const isValid =
+            qty > 0 &&
+            batch.status !== "EXPIRED" &&
+            (!expDate || expDate >= todayStr);
+          return isValid ? sum + qty : sum;
+        }, 0);
+
+        if (active) setTotalActiveGram(activeGr);
+      } catch (error) {
+        if (active) {
+          setStockError(
+            error?.message || "Gagal memuat sisa stok dari server.",
+          );
+        }
+      } finally {
+        if (active) setIsLoadingStock(false);
+      }
+    }
+
+    loadActiveStock();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updateForecast = (updates) => {
+    setForecast((prev) => ({ ...prev, ...updates }));
+  };
 
   const handleRunPrediction = () => {
     let demandGram = FORECAST_DEMAND_BY_WEATHER[cuaca] ?? 21000;
@@ -65,7 +200,10 @@ export default function Peramalan() {
         ? "periode libur kampus menekan trafik mahasiswa"
         : "hari kerja aktif UNAIR & ITS menjaga permintaan tetap stabil";
 
-    updateForecast({
+    const nextForecast = {
+      cuaca,
+      liburUnair,
+      liburIts,
       prediction: {
         demandGram,
         restockGram,
@@ -75,16 +213,37 @@ export default function Peramalan() {
           demandGram + 1500,
         )} cincau, pastikan restock bahan baku sebelum pukul 10:00 pagi.`,
       },
-    });
+    };
+
+    setForecast(nextForecast);
+    try {
+      localStorage.setItem(FORECAST_KEY, JSON.stringify(nextForecast));
+    } catch {
+      // Abaikan error quota storage
+    }
     showToast("Prediksi berhasil diperbarui.");
   };
+
+  const dynamicRestockGram =
+    prediction.demandGram > 0
+      ? Math.max(0, prediction.demandGram - totalActiveGram)
+      : 0;
 
   return (
     <section className="space-y-6">
       <HeaderHalaman
         title="Peramalan Stok & Ringkasan AI"
         subtitle="Atur parameter fitur sesuai data latih model lalu tekan Prediksi untuk melihat output perkiraan gram cincau & ringkasan AI"
-      ></HeaderHalaman>
+      />
+
+      {stockError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger-text"
+        >
+          {stockError}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Form Parameter */}
@@ -148,21 +307,26 @@ export default function Peramalan() {
               <div className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">
                 Perkiraan Kebutuhan:{" "}
                 <span className="font-extrabold">
-                  {formatGram(prediction.demandGram)}
+                  {prediction.demandGram > 0
+                    ? formatGram(prediction.demandGram)
+                    : "Belum diprediksi"}
                 </span>
               </div>
               <div className="text-base md:text-lg font-bold text-brand-primary">
                 Rekomendasi Restock:{" "}
                 <span className="text-lg md:text-xl font-extrabold">
-                  {prediction.restockGram > 0
-                    ? `+${formatGram(prediction.restockGram)}`
-                    : "Stok Cukup (0 gr)"}
+                  {prediction.demandGram <= 0
+                    ? "-"
+                    : dynamicRestockGram > 0
+                      ? `+${formatGram(dynamicRestockGram)}`
+                      : "Stok Cukup (0 gr)"}
                 </span>
               </div>
             </div>
             <div className="mt-5 pt-3.5 border-t border-border-main text-xs text-slate-400 font-medium">
-              Sisa stok aktif saat ini: {formatGram(totalActiveGram)} • Model
-              Random Forest v2.4
+              Sisa stok aktif saat ini:{" "}
+              {isLoadingStock ? "Memuat..." : formatGram(totalActiveGram)} •
+              Model Random Forest v2.4
             </div>
           </div>
 

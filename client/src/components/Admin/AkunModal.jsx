@@ -18,6 +18,7 @@ export default function AkunModal({
     status: "Aktif",
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const isEdit = mode === "edit";
@@ -31,6 +32,7 @@ export default function AkunModal({
     if (!isOpen) return;
     setError("");
     setShowPassword(false);
+    setIsSubmitting(false);
 
     if (isEdit && initialData) {
       setForm({
@@ -53,8 +55,10 @@ export default function AkunModal({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     const cleanUsername = form.username.trim();
     const cleanEmail = form.email.trim();
     const cleanPassword = form.password.trim();
@@ -88,19 +92,27 @@ export default function AkunModal({
       return;
     }
 
-    const saveError = onSave({
-      ...form,
-      username: cleanUsername,
-      email: cleanEmail,
-      ...(cleanPassword ? { password: cleanPassword } : {}),
-    });
-    if (saveError) setError(saveError);
+    setError("");
+    setIsSubmitting(true);
+    try {
+      const saveError = await onSave({
+        ...form,
+        username: cleanUsername,
+        email: cleanEmail,
+        ...(cleanPassword ? { password: cleanPassword } : {}),
+      });
+      if (saveError) setError(String(saveError));
+    } catch (err) {
+      setError(err?.message || "Gagal menyimpan data akun.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
-      onClick={onClose}
+      onClick={() => !isSubmitting && onClose()}
     >
       <div
         className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-7 relative border border-border-main"
@@ -119,9 +131,10 @@ export default function AkunModal({
           </div>
           <button
             type="button"
+            disabled={isSubmitting}
             aria-label="Tutup Dialog"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 p-1.5 rounded-full hover:bg-surface-muted transition cursor-pointer shrink-0"
+            className="text-slate-400 hover:text-slate-700 p-1.5 rounded-full hover:bg-surface-muted transition cursor-pointer shrink-0 disabled:opacity-50"
           >
             <LuX className="w-4 h-4 stroke-[2.5]" />
           </button>
@@ -129,7 +142,10 @@ export default function AkunModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           {error && (
-            <div className="p-3 rounded-xl bg-badge-warning-bg border border-badge-warning-border text-xs font-semibold text-badge-warning-text">
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-badge-warning-bg border border-badge-warning-border text-xs font-semibold text-badge-warning-text"
+            >
               {error}
             </div>
           )}
@@ -143,7 +159,7 @@ export default function AkunModal({
               <div className="relative">
                 <select
                   value={form.role}
-                  disabled={isLastAdmin}
+                  disabled={isLastAdmin || isSubmitting}
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
                   className="w-full text-xs font-semibold text-slate-800 bg-white border border-border-main rounded-xl py-2.5 pl-3.5 pr-9 appearance-none focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted disabled:text-slate-500 cursor-pointer"
                 >
@@ -161,7 +177,7 @@ export default function AkunModal({
               <div className="relative">
                 <select
                   value={form.status}
-                  disabled={isLastAdmin}
+                  disabled={isLastAdmin || isSubmitting}
                   onChange={(e) => setForm({ ...form, status: e.target.value })}
                   className="w-full text-xs font-semibold text-slate-800 bg-white border border-border-main rounded-xl py-2.5 pl-3.5 pr-9 appearance-none focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted disabled:text-slate-500 cursor-pointer"
                 >
@@ -189,10 +205,11 @@ export default function AkunModal({
               <input
                 type="text"
                 required
+                disabled={isSubmitting}
                 value={form.username}
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
                 placeholder="Contoh: siti.kasir"
-                className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 px-3.5 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 px-3.5 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
               />
             </div>
 
@@ -203,10 +220,11 @@ export default function AkunModal({
               <input
                 type="email"
                 required
+                disabled={isSubmitting}
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 placeholder="nama@capcinku.id"
-                className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 px-3.5 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 px-3.5 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
               />
             </div>
           </div>
@@ -223,6 +241,7 @@ export default function AkunModal({
               <input
                 type={showPassword ? "text" : "password"}
                 required={!isEdit}
+                disabled={isSubmitting}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder={
@@ -230,7 +249,7 @@ export default function AkunModal({
                     ? "Kosongkan jika tidak ingin mengubah sandi"
                     : "Masukkan sandi awal pengguna"
                 }
-                className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 pl-3.5 pr-10 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 pl-3.5 pr-10 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
               />
               <button
                 type="button"
@@ -251,16 +270,22 @@ export default function AkunModal({
           <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 pt-4 border-t border-border-main">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="w-full sm:w-auto px-5 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-border-main rounded-xl hover:bg-surface-card transition cursor-pointer"
+              className="w-full sm:w-auto px-5 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-border-main rounded-xl hover:bg-surface-card transition cursor-pointer disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-white bg-brand-primary hover:bg-brand-primary-hover rounded-xl transition shadow-2xs cursor-pointer"
+              disabled={isSubmitting}
+              className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-white bg-brand-primary hover:bg-brand-primary-hover rounded-xl transition shadow-2xs cursor-pointer disabled:opacity-50"
             >
-              {isEdit ? "Simpan Perubahan" : "Simpan Akun"}
+              {isSubmitting
+                ? "Menyimpan..."
+                : isEdit
+                  ? "Simpan Perubahan"
+                  : "Simpan Akun"}
             </button>
           </div>
         </form>

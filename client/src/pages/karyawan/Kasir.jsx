@@ -4,96 +4,73 @@ import FilterSearch from "../../components/FilterSearch";
 import MenuCard from "../../components/karyawan/MenuCard";
 import PesananPembayaran from "../../components/karyawan/PesananPembayaran";
 import { useToast } from "../../hooks/useToast";
-import { ApiError, inventoryApi, transactionApi } from "../../services/api";
+import { transactionApi } from "../../services/api";
+
+const SYNCED_PRODUCTS_KEY = "capcinku.synced-products.v1";
+const LAST_TRX_ID_KEY = "capcinku.last-transaction-id.v1";
+const SHIFT_TRX_KEY = "capcinku.shift-transactions.v1";
+
+function getLocalTodayStr() {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+function readSyncedProducts() {
+  try {
+    const raw = localStorage.getItem(SYNCED_PRODUCTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed)
+      ? parsed.map((p) => ({
+          ...p,
+          price: Number(p.price) || 0,
+          takaranGram: Number(p.takaranGram) || 0,
+        }))
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function Kasir() {
   const { showToast } = useToast();
-  const [products, setProducts] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [products, setProducts] = useState(readSyncedProducts);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
   const [cart, setCart] = useState([]);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    let active = true;
-    inventoryApi
-      .getProducts()
-      .then(({ products: catalog }) => {
-        if (active) {
-          setProducts(
-            catalog
-              .filter((product) => product.isActive)
-              .map((product) => {
-                const takaranGram = product.recipes.reduce(
-                  (total, recipe) => {
-                    const itemName =
-                      recipe.inventoryItem?.name.toLowerCase() || "";
-                    const unit = recipe.inventoryItem?.unit
-                      .trim()
-                      .toLowerCase();
-                    return itemName.includes("cincau") &&
-                      ["g", "gr", "gram", "grams"].includes(unit)
-                      ? total + Number(recipe.quantity)
-                      : total;
-                  },
-                  0,
-                );
-                return {
-                  ...product,
-                  takaranGram,
-                  status: "Aktif",
-                };
-              })
-              .filter((product) => product.takaranGram > 0),
-          );
-        }
-      })
-      .catch((error) => {
-        if (active) {
-          setErrorMessage(
-            error instanceof ApiError && error.status === 403
-              ? "Backend saat ini membatasi katalog menu untuk admin. Katalog kasir belum dapat dimuat tanpa mengubah izin endpoint server."
-              : error?.message || "Gagal memuat menu dari server.",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-
-    return () => {
-      active = false;
+    const handleStorage = (e) => {
+      if (e.key === SYNCED_PRODUCTS_KEY || e.key === null) {
+        setProducts(readSyncedProducts());
+      }
     };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
   }, []);
-
-  const activeProducts = products;
 
   const filteredProducts = useMemo(() => {
     const keyword = search.trim().toLowerCase();
-    return activeProducts.filter((p) => {
-      return !keyword || p.name.toLowerCase().includes(keyword);
-    });
-  }, [activeProducts, search]);
+    return products.filter(
+      (p) => !keyword || p.name.toLowerCase().includes(keyword),
+    );
+  }, [products, search]);
 
   const cartUsedGram = useMemo(() => {
     return cart.reduce((sum, item) => {
-      const prod = activeProducts.find((p) => p.id === item.productId);
+      const prod = products.find((p) => p.id === item.productId);
       return sum + (prod ? prod.takaranGram * item.qty : 0);
     }, 0);
-  }, [cart, activeProducts]);
+  }, [cart, products]);
 
   const handleSelectProduct = (product) => {
-    const alreadyInCart = cart.some((c) => c.productId === product.id);
-    if (alreadyInCart) return;
-
+    if (cart.some((c) => c.productId === product.id)) return;
     setCart((prev) => [...prev, { productId: product.id, qty: 1 }]);
   };
 
   const handleUpdateQty = (productId, delta) => {
-    const prod = activeProducts.find((p) => p.id === productId);
-    if (!prod) return;
-
     setCart((prev) =>
       prev
         .map((c) =>
@@ -110,7 +87,7 @@ export default function Kasir() {
   const cartDetails = useMemo(() => {
     return cart
       .map((item) => {
-        const prod = activeProducts.find((p) => p.id === item.productId);
+        const prod = products.find((p) => p.id === item.productId);
         if (!prod) return null;
         return {
           ...prod,
@@ -120,12 +97,12 @@ export default function Kasir() {
         };
       })
       .filter(Boolean);
-  }, [cart, activeProducts]);
+  }, [cart, products]);
 
   const handleCheckout = async (payload) => {
     setIsSubmitting(true);
     try {
-      await transactionApi.create({
+      const response = await transactionApi.create({
         items: payload.items.map((item) => ({
           productId: item.id,
           quantity: item.qty,
@@ -133,6 +110,45 @@ export default function Kasir() {
         amountPaid: payload.cashReceived,
         paymentMethod: payload.paymentMethod === "QRIS" ? "CASHLESS" : "CASH",
       });
+
+      if (response?.transaction?.id) {
+        const now = new Date();
+        const todayStr = [
+          now.getFullYear(),
+          String(now.getMonth() + 1).padStart(2, "0"),
+          String(now.getDate()).padStart(2, "0"),
+        ].join("-");
+
+        const prev = JSON.parse(
+          localStorage.getItem(SHIFT_TRX_KEY) || "[]",
+        ).filter((trx) => trx.date === todayStr);
+
+        const newRecord = {
+          id: response.transaction.id,
+          date: todayStr,
+          time: new Intl.DateTimeFormat("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          }).format(now),
+          itemsSummary: payload.items
+            .map((item) => `${item.qty}x ${item.name}`)
+            .join(", "),
+          totalGram: payload.items.reduce(
+            (sum, item) => sum + item.takaranGram * item.qty,
+            0,
+          ),
+          method: payload.paymentMethod === "QRIS" ? "QRIS" : "TUNAI",
+          total: Number(response.transaction.totalPrice) || payload.totalBill,
+          recapped: false,
+        };
+
+        localStorage.setItem(
+          SHIFT_TRX_KEY,
+          JSON.stringify([newRecord, ...prev]),
+        );
+      }
+
       setCart([]);
       showToast("Transaksi berhasil disimpan dan stok diperbarui server.");
       return true;
@@ -151,15 +167,6 @@ export default function Kasir() {
         subtitle="Pilih menu di panel kiri lalu selesaikan pembayaran di panel kanan"
       />
 
-      {errorMessage && (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger-text"
-        >
-          {errorMessage}
-        </p>
-      )}
-
       {/* Aside Kiri (Daftar Menu) & Aside Kanan (Pesanan & Pembayaran) */}
       <div className="flex flex-col lg:flex-row gap-4 lg:gap-5 items-start">
         <aside className="w-full lg:flex-1 min-w-0 bg-white rounded-2xl p-3.5 sm:p-4 lg:p-4 border border-border-main shadow-2xs space-y-3 lg:space-y-3">
@@ -169,14 +176,10 @@ export default function Kasir() {
             searchPlaceholder="Cari nama minuman..."
           />
 
-          {isLoading ? (
-            <p className="py-8 text-center text-xs text-slate-500">
-              Memuat menu dari server...
-            </p>
-          ) : filteredProducts.length === 0 ? (
+          {filteredProducts.length === 0 ? (
             <div className="py-8 px-4 rounded-xl bg-surface-card border border-dashed border-border-main text-center text-xs text-slate-400">
               {products.length === 0
-                ? "Belum ada menu aktif dengan resep cincau di server."
+                ? "Katalog menu belum tersinkron. Login sebagai Admin dan buka halaman Stok terlebih dahulu."
                 : "Menu minuman tidak ditemukan."}
             </div>
           ) : (
@@ -185,7 +188,9 @@ export default function Kasir() {
                 <MenuCard
                   key={product.id}
                   product={product}
-                  isSelected={cart.some((item) => item.productId === product.id)}
+                  isSelected={cart.some(
+                    (item) => item.productId === product.id,
+                  )}
                   onSelect={handleSelectProduct}
                 />
               ))}

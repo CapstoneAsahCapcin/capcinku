@@ -5,27 +5,51 @@ import {
   LuLogOut,
   LuShoppingBag,
   LuPackage,
+  LuLayoutDashboard,
+  LuSparkles,
+  LuUsers,
+  LuHistory,
+  LuClipboardCheck,
 } from "react-icons/lu";
 import { NavLink } from "react-router-dom";
 import { currentDate } from "../utils/utils";
 
 const TABS_BY_ROLE = {
   admin: [
-    { to: "/admin/stok", label: "Manajemen Stok & Produk", icon: LuPackage },
+    { to: "/admin/ringkasan", label: "Ringkasan", icon: LuLayoutDashboard },
+    { to: "/admin/stok", label: "Stok & Menu", icon: LuPackage },
+    {
+      to: "/admin/peramalan",
+      label: "Peramalan AI",
+      icon: LuSparkles,
+      requiresAdvanced: true,
+    },
+    { to: "/admin/kelola-akun", label: "Kelola Akun", icon: LuUsers },
   ],
   karyawan: [
     { to: "/karyawan/kasir", label: "Kasir", icon: LuShoppingBag },
+    { to: "/karyawan/riwayat", label: "Riwayat & Rekap", icon: LuHistory },
+    {
+      to: "/karyawan/feedback-ramalan",
+      label: "Feedback Ramalan",
+      icon: LuClipboardCheck,
+      requiresAdvanced: true,
+    },
   ],
 };
 
 export default function NavBar({
   role = "karyawan",
   userName,
+  advancedMode = false,
+  onToggleAdvancedMode,
   onLogout,
 }) {
   const isAdmin = role === "admin";
   const displayName = userName || (isAdmin ? "Admin" : "Karyawan");
-  const tabs = TABS_BY_ROLE[role] || [];
+  const tabs = (TABS_BY_ROLE[role] || []).filter(
+    (tab) => !tab.requiresAdvanced || advancedMode,
+  );
 
   return (
     <>
@@ -61,7 +85,37 @@ export default function NavBar({
             </div>
 
             {/* Badge User, Mode Mahir & Logout Tablet/Desktop */}
-            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3">
+            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-2.5">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={advancedMode}
+                onClick={onToggleAdvancedMode}
+                title="Aktifkan atau nonaktifkan fitur Mode Mahir (Peramalan AI)"
+                className={`px-3 py-1.5 rounded-full border text-xs font-bold flex items-center gap-2 transition shrink-0 cursor-pointer ${
+                  advancedMode
+                    ? "bg-white text-brand-primary border-brand-primary/30 shadow-2xs"
+                    : "bg-white/55 hover:bg-white/80 text-slate-700 border-black/10"
+                }`}
+              >
+                <LuSparkles
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    advancedMode ? "text-brand-primary" : "text-slate-500"
+                  }`}
+                />
+                <span>Mode Mahir</span>
+                <span
+                  aria-hidden="true"
+                  className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
+                    advancedMode
+                      ? "bg-brand-primary justify-end"
+                      : "bg-slate-300 justify-start"
+                  }`}
+                >
+                  <span className="w-3 h-3 rounded-full bg-white shadow-2xs" />
+                </span>
+              </button>
+
               <div className="bg-white/55 backdrop-blur-sm border border-black/10 px-3 sm:px-3.5 py-1.5 rounded-full flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-900 min-w-0">
                 {isAdmin ? (
                   <LuShieldCheck className="w-4 h-4 text-brand-primary shrink-0" />
