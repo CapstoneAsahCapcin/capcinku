@@ -1,55 +1,80 @@
-import { useState, useMemo } from "react";
-import { LuScale } from "react-icons/lu";
+import { useEffect, useState, useMemo } from "react";
 import HeaderHalaman from "../../components/HeaderHalaman";
 import FilterSearch from "../../components/FilterSearch";
 import MenuCard from "../../components/karyawan/MenuCard";
 import PesananPembayaran from "../../components/karyawan/PesananPembayaran";
 import { useToast } from "../../hooks/useToast";
-import {
-  MOCK_TODAY,
-  potongStokCincauFIFO,
-  useMockData,
-} from "../../services/datamock";
-
-const formatGram = (amount) =>
-  `${new Intl.NumberFormat("id-ID").format(Number(amount) || 0)} gr`;
-
-const SIZE_GROUPS = ["Kecil", "Sedang", "Besar"];
+import { ApiError, inventoryApi, transactionApi } from "../../services/api";
 
 export default function Kasir() {
-  const { data, updateData } = useMockData();
   const { showToast } = useToast();
-  const products = data.products;
-  const totalValidGram = data.stocks
-    .filter((stock) => stock.remainingQty > 0 && stock.expDate >= MOCK_TODAY)
-    .reduce((total, stock) => total + stock.remainingQty, 0);
+  const [products, setProducts] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const [cart, setCart] = useState([]);
   const [search, setSearch] = useState("");
-  const [filterSize, setFilterSize] = useState("all");
 
-  const activeProducts = useMemo(
-    () => products.filter((p) => p.status === "Aktif"),
-    [products],
-  );
+  useEffect(() => {
+    let active = true;
+    inventoryApi
+      .getProducts()
+      .then(({ products: catalog }) => {
+        if (active) {
+          setProducts(
+            catalog
+              .filter((product) => product.isActive)
+              .map((product) => {
+                const takaranGram = product.recipes.reduce(
+                  (total, recipe) => {
+                    const itemName =
+                      recipe.inventoryItem?.name.toLowerCase() || "";
+                    const unit = recipe.inventoryItem?.unit
+                      .trim()
+                      .toLowerCase();
+                    return itemName.includes("cincau") &&
+                      ["g", "gr", "gram", "grams"].includes(unit)
+                      ? total + Number(recipe.quantity)
+                      : total;
+                  },
+                  0,
+                );
+                return {
+                  ...product,
+                  takaranGram,
+                  status: "Aktif",
+                };
+              })
+              .filter((product) => product.takaranGram > 0),
+          );
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setErrorMessage(
+            error instanceof ApiError && error.status === 403
+              ? "Backend saat ini membatasi katalog menu untuk admin. Katalog kasir belum dapat dimuat tanpa mengubah izin endpoint server."
+              : error?.message || "Gagal memuat menu dari server.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeProducts = products;
 
   const filteredProducts = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     return activeProducts.filter((p) => {
-      const matchSize = filterSize === "all" || p.size === filterSize;
-      const matchSearch =
-        !keyword ||
-        p.name.toLowerCase().includes(keyword) ||
-        p.size.toLowerCase().includes(keyword);
-      return matchSize && matchSearch;
+      return !keyword || p.name.toLowerCase().includes(keyword);
     });
-  }, [activeProducts, search, filterSize]);
-
-  const groupedProducts = useMemo(() => {
-    return SIZE_GROUPS.map((size) => ({
-      size,
-      items: filteredProducts.filter((p) => p.size === size),
-    })).filter((group) => group.items.length > 0);
-  }, [filteredProducts]);
+  }, [activeProducts, search]);
 
   const cartUsedGram = useMemo(() => {
     return cart.reduce((sum, item) => {
@@ -58,12 +83,9 @@ export default function Kasir() {
     }, 0);
   }, [cart, activeProducts]);
 
-  const isStockOutOfSync = cartUsedGram > totalValidGram;
-  const remainingGramAfterCart = Math.max(0, totalValidGram - cartUsedGram);
-
   const handleSelectProduct = (product) => {
     const alreadyInCart = cart.some((c) => c.productId === product.id);
-    if (alreadyInCart || remainingGramAfterCart < product.takaranGram) return;
+    if (alreadyInCart) return;
 
     setCart((prev) => [...prev, { productId: product.id, qty: 1 }]);
   };
@@ -71,7 +93,6 @@ export default function Kasir() {
   const handleUpdateQty = (productId, delta) => {
     const prod = activeProducts.find((p) => p.id === productId);
     if (!prod) return;
-    if (delta > 0 && remainingGramAfterCart < prod.takaranGram) return;
 
     setCart((prev) =>
       prev
@@ -101,75 +122,26 @@ export default function Kasir() {
       .filter(Boolean);
   }, [cart, activeProducts]);
 
-  const handleCheckout = (payload) => {
-    if (isStockOutOfSync) {
-      showToast(
-        "Stok berubah di tab lain. Sesuaikan keranjang sebelum menyimpan transaksi.",
-        "error",
-      );
-      return;
+  const handleCheckout = async (payload) => {
+    setIsSubmitting(true);
+    try {
+      await transactionApi.create({
+        items: payload.items.map((item) => ({
+          productId: item.id,
+          quantity: item.qty,
+        })),
+        amountPaid: payload.cashReceived,
+        paymentMethod: payload.paymentMethod === "QRIS" ? "CASHLESS" : "CASH",
+      });
+      setCart([]);
+      showToast("Transaksi berhasil disimpan dan stok diperbarui server.");
+      return true;
+    } catch (error) {
+      showToast(error?.message || "Transaksi gagal disimpan.", "error");
+      return false;
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const totalGram = payload.items.reduce(
-      (total, item) => total + item.takaranGram * item.qty,
-      0,
-    );
-    const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, "0")}:${String(
-      now.getMinutes(),
-    ).padStart(2, "0")}`;
-    const method = payload.paymentMethod === "QRIS" ? "QRIS" : "TUNAI";
-
-    updateData((current) => {
-      const nextInvoice =
-        current.transactions.reduce((max, transaction) => {
-          const number = Number(transaction.id.split("-").at(-1)) || 0;
-          return Math.max(max, number);
-        }, 0) + 1;
-      const transaction = {
-        id: `INV-${MOCK_TODAY.replaceAll("-", "")}-${String(nextInvoice).padStart(3, "0")}`,
-        time,
-        itemsSummary: payload.items
-          .map((item) => `${item.qty}x ${item.name}`)
-          .join(", "),
-        totalGram,
-        method,
-        total: payload.totalBill,
-      };
-      const cash = current.dashboard.paymentSummary.cash;
-      const qris = current.dashboard.paymentSummary.qris;
-      const summary = current.shift.summary;
-
-      return {
-        ...current,
-        stocks: potongStokCincauFIFO(current.stocks, totalGram),
-        transactions: [transaction, ...current.transactions],
-        dashboard: {
-          ...current.dashboard,
-          totalSoldGram: current.dashboard.totalSoldGram + totalGram,
-          paymentSummary: {
-            cash: cash + (method === "TUNAI" ? payload.totalBill : 0),
-            qris: qris + (method === "QRIS" ? payload.totalBill : 0),
-            transactionCount:
-              current.dashboard.paymentSummary.transactionCount + 1,
-          },
-        },
-        shift: {
-          ...current.shift,
-          summary: {
-            omzet: summary.omzet + payload.totalBill,
-            tunai: summary.tunai + (method === "TUNAI" ? payload.totalBill : 0),
-            qris: summary.qris + (method === "QRIS" ? payload.totalBill : 0),
-            totalGram: summary.totalGram + totalGram,
-            count: summary.count + 1,
-          },
-        },
-      };
-    });
-    setCart([]);
-    showToast(
-      "Transaksi berhasil disimpan dan stok cincau otomatis terpotong.",
-    );
   };
 
   return (
@@ -177,15 +149,16 @@ export default function Kasir() {
       <HeaderHalaman
         title="Kasir Penjualan"
         subtitle="Pilih menu di panel kiri lalu selesaikan pembayaran di panel kanan"
-      >
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-border-main shadow-2xs text-xs w-fit">
-          <LuScale className="w-3.5 h-3.5 text-brand-primary shrink-0" />
-          <span className="text-slate-500 font-medium">Sisa Cincau:</span>
-          <strong className="font-extrabold text-brand-primary tabular-nums">
-            {formatGram(remainingGramAfterCart)}
-          </strong>
-        </div>
-      </HeaderHalaman>
+      />
+
+      {errorMessage && (
+        <p
+          role="alert"
+          className="rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger-text"
+        >
+          {errorMessage}
+        </p>
+      )}
 
       {/* Aside Kiri (Daftar Menu) & Aside Kanan (Pesanan & Pembayaran) */}
       <div className="flex flex-col lg:flex-row gap-4 lg:gap-5 items-start">
@@ -194,58 +167,27 @@ export default function Kasir() {
             search={search}
             onSearchChange={setSearch}
             searchPlaceholder="Cari nama minuman..."
-            filters={[
-              {
-                key: "ukuran-kasir",
-                value: filterSize,
-                onChange: setFilterSize,
-                options: [
-                  { value: "all", label: "Semua Ukuran" },
-                  { value: "Kecil", label: "Kecil" },
-                  { value: "Sedang", label: "Sedang" },
-                  { value: "Besar", label: "Besar" },
-                ],
-              },
-            ]}
           />
 
-          {groupedProducts.length === 0 ? (
+          {isLoading ? (
+            <p className="py-8 text-center text-xs text-slate-500">
+              Memuat menu dari server...
+            </p>
+          ) : filteredProducts.length === 0 ? (
             <div className="py-8 px-4 rounded-xl bg-surface-card border border-dashed border-border-main text-center text-xs text-slate-400">
-              Menu minuman tidak ditemukan.
+              {products.length === 0
+                ? "Belum ada menu aktif dengan resep cincau di server."
+                : "Menu minuman tidak ditemukan."}
             </div>
           ) : (
-            <div className="space-y-3 lg:space-y-2.5">
-              {groupedProducts.map(({ size, items }) => (
-                <div key={size} className="space-y-1.5 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold text-slate-800">
-                      Ukuran {size}
-                    </h3>
-                    <span className="text-[10px] font-medium text-slate-400 shrink-0">
-                      {items.length} varian • Geser →
-                    </span>
-                  </div>
-
-                  <div className="flex items-stretch gap-2.5 lg:gap-3 overflow-x-auto pb-1.5 snap-x snap-mandatory">
-                    {items.map((prod) => {
-                      const isSelected = cart.some(
-                        (c) => c.productId === prod.id,
-                      );
-                      const isOutOfStock =
-                        remainingGramAfterCart < prod.takaranGram;
-
-                      return (
-                        <MenuCard
-                          key={prod.id}
-                          product={prod}
-                          isSelected={isSelected}
-                          isOutOfStock={isOutOfStock}
-                          onSelect={handleSelectProduct}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
+            <div className="flex items-stretch gap-2.5 lg:gap-3 overflow-x-auto pb-1.5 snap-x snap-mandatory">
+              {filteredProducts.map((product) => (
+                <MenuCard
+                  key={product.id}
+                  product={product}
+                  isSelected={cart.some((item) => item.productId === product.id)}
+                  onSelect={handleSelectProduct}
+                />
               ))}
             </div>
           )}
@@ -255,8 +197,7 @@ export default function Kasir() {
           <PesananPembayaran
             cartDetails={cartDetails}
             cartUsedGram={cartUsedGram}
-            remainingGramAfterCart={remainingGramAfterCart}
-            isStockOutOfSync={isStockOutOfSync}
+            isSubmitting={isSubmitting}
             onUpdateQty={handleUpdateQty}
             onClearCart={handleClearCart}
             onCheckout={handleCheckout}

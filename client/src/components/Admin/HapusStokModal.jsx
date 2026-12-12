@@ -33,7 +33,7 @@ export default function HapusStokModal({
     setError("");
   }, [isOpen, stockItem]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!stockItem) return;
 
@@ -54,11 +54,11 @@ export default function HapusStokModal({
     }
 
     setError(
-      onSave({
+      (await onSave({
         stockId: stockItem.id,
         discardQty: buangNum,
         reason: form.reason.trim(),
-      }) || "",
+      })) || "",
     );
   };
 
@@ -156,9 +156,8 @@ export default function HapusStokModal({
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-surface-muted border border-border-main text-xs text-slate-600">
               <LuInfo className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
               <span>
-                Stok yang dibuang tetap tersimpan sebagai arsip di filter{" "}
-                <strong>Dibuang</strong> dan dapat dipulihkan jika terjadi
-                kesalahan.
+                Pembuangan ini akan dicatat di riwayat mutasi stok dan tidak
+                dapat dipulihkan dari aplikasi.
               </span>
             </div>
 

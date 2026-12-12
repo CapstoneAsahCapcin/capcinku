@@ -7,12 +7,12 @@ const formatGram = (val) =>
 export default function TambahStokModal({
   isOpen,
   totalValidGram = 0,
-  defaultExpDate = "2026-11-23",
+  defaultExpDate = "",
   onClose,
   onSave,
 }) {
   const [form, setForm] = useState({
-    qty: 10000,
+    qty: "",
     exp: defaultExpDate,
     note: "",
   });
@@ -28,24 +28,20 @@ export default function TambahStokModal({
   useEffect(() => {
     if (!isOpen) return;
     setForm({
-      qty: 10000,
+      qty: "",
       exp: defaultExpDate,
       note: "",
     });
     setError("");
   }, [isOpen, defaultExpDate]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if ((Number(form.qty) || 0) <= 0) {
       setError("Jumlah cincau masuk harus lebih dari 0 gram.");
       return;
     }
-    if (!form.exp) {
-      setError("Tanggal kedaluwarsa wajib diisi.");
-      return;
-    }
-    setError(onSave(form) || "");
+    setError((await onSave(form)) || "");
   };
 
   return (
@@ -113,7 +109,7 @@ export default function TambahStokModal({
                   min="100"
                   step="100"
                   autoFocus
-                  required
+                  required={Boolean(defaultExpDate)}
                   value={form.qty}
                   onChange={(e) => setForm({ ...form, qty: e.target.value })}
                   className="w-full text-xs font-bold text-slate-800 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
@@ -125,7 +121,7 @@ export default function TambahStokModal({
                   htmlFor="tgl-exp-baru"
                   className="block text-xs font-semibold text-slate-700 mb-1.5"
                 >
-                  Tgl Kedaluwarsa (+3 Hari)
+                  Tgl Kedaluwarsa
                 </label>
                 <input
                   id="tgl-exp-baru"

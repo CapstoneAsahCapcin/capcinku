@@ -1,63 +1,101 @@
-import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import NavBar from "./components/NavBar";
+import LoginPage from "./pages/LoginPage";
 import AppRoutes from "./routes/AppRoutes";
 import { ToastProvider } from "./contexts/ToastContext";
-import { MockDataProvider } from "./services/datamock";
+import { useToast } from "./hooks/useToast";
+import { ApiError, authApi } from "./services/api";
 
-export default function App() {
-  const [isModeMahir, setIsModeMahir] = useState(true);
-  const location = useLocation();
+function CapcinkuShell() {
+  const { showToast } = useToast();
+  const [currentUser, setCurrentUser] = useState(null);
+  const [isRestoringSession, setIsRestoringSession] = useState(true);
+  const [authError, setAuthError] = useState("");
   const navigate = useNavigate();
 
-  const role = location.pathname.startsWith("/karyawan") ? "karyawan" : "admin";
+  useEffect(() => {
+    let active = true;
+    authApi
+      .refresh()
+      .then((user) => {
+        if (active) setCurrentUser(user);
+      })
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 401) return;
+        if (active) {
+          setAuthError(
+            error?.message || "Tidak dapat menghubungi server. Coba lagi.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setIsRestoringSession(false);
+      });
 
-  const activeTab = location.pathname.split("/").at(-1);
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const handleToggleMahir = () => {
-    const nextState = !isModeMahir;
-    setIsModeMahir(nextState);
-    if (!nextState && activeTab === "feedback") {
-      navigate("/karyawan/kasir");
+  const handleLogin = async ({ identifier, password }) => {
+    setAuthError("");
+    const user = await authApi.login(identifier.trim().toLowerCase(), password);
+    setCurrentUser(user);
+    navigate(
+      user.role === "karyawan" ? "/karyawan/kasir" : "/admin/stok",
+      { replace: true },
+    );
+  };
+
+  const handleLogout = async () => {
+    setCurrentUser(null);
+    navigate("/", { replace: true });
+    try {
+      await authApi.logout();
+    } catch (error) {
+      showToast(
+        error?.message || "Sesi lokal berakhir, tetapi logout gagal.",
+        "error",
+      );
     }
   };
 
-  const handleSwitchRole = () => {
-    navigate(role === "admin" ? "/karyawan/kasir" : "/admin/ringkasan");
-  };
+  if (isRestoringSession) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-bg-main text-sm text-slate-600">
+        Menghubungkan ke server...
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <LoginPage
+        onLogin={handleLogin}
+        initialError={authError}
+      />
+    );
+  }
 
   return (
-    <MockDataProvider>
-      <ToastProvider>
-        <div className="min-h-screen bg-bg-main font-sans">
-          <NavBar
-            role={role}
-            isModeMahir={isModeMahir}
-            onToggleModeMahir={handleToggleMahir}
-            activeTab={activeTab}
-            onLogout={handleSwitchRole}
-          />
+    <div className="min-h-screen bg-bg-main font-sans">
+      <NavBar
+        role={currentUser.role}
+        userName={currentUser.userName}
+        onLogout={handleLogout}
+      />
+      <AppRoutes
+        currentUser={currentUser}
+      />
+    </div>
+  );
+}
 
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-4">
-            <div className="bg-white border border-border-main rounded-xl px-4 py-2.5 text-xs text-slate-600 flex items-center justify-between">
-              <span>
-                Role aktif:{" "}
-                <strong className="text-slate-900 uppercase">{role}</strong> •
-                Halaman: <strong className="text-slate-900">{activeTab}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={handleSwitchRole}
-                className="px-3 py-1.5 rounded-lg bg-brand-mint hover:bg-brand-mint-hover text-brand-primary font-semibold cursor-pointer transition"
-              >
-                Tes Ganti Role ({role === "admin" ? "Ke Karyawan" : "Ke Admin"})
-              </button>
-            </div>
-          </div>
-
-          <AppRoutes isModeMahir={isModeMahir} />
-        </div>
-      </ToastProvider>
-    </MockDataProvider>
+export default function App() {
+  return (
+    <ToastProvider>
+      <CapcinkuShell />
+    </ToastProvider>
   );
 }

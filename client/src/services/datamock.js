@@ -9,6 +9,7 @@ import {
 
 export const MOCK_TODAY = "2026-11-20";
 export const MOCK_STORAGE_KEY = "capcinku.mock-data.v1";
+export const MOCK_SESSION_KEY = "capcinku.auth-session.v1";
 export const MOCK_ADMIN_NAME = "Budi Hartono";
 export const MOCK_CASHIER_NAME = "Siti Aminah";
 export const MOCK_OUTLET = "Outlet UNAIR";
@@ -30,6 +31,7 @@ export const INITIAL_ACCOUNTS = Array.from({ length: 13 }, (_, i) => {
     ? {
         id: `ADM-${num}`,
         username: `budi.hartono${num}`,
+        password: `admin${num}`,
         role: "admin",
         email: `budi${num}@capcinku.id`,
         status: "Aktif",
@@ -37,6 +39,7 @@ export const INITIAL_ACCOUNTS = Array.from({ length: 13 }, (_, i) => {
     : {
         id: `KRY-${num}`,
         username: `siti.aminah${num}`,
+        password: `kasir${num}`,
         role: "karyawan",
         email: `siti.aminah${num}@capcinku.id`,
         status: "Aktif",
@@ -330,7 +333,27 @@ function readMockData() {
     );
     return INITIAL_MOCK_DATA;
   }
-  return JSON.parse(savedData);
+  const parsed = JSON.parse(savedData);
+  const accounts = Array.isArray(parsed.accounts)
+    ? parsed.accounts.map((acc) => {
+        if (acc.password) return acc;
+        const fallback = INITIAL_ACCOUNTS.find(
+          (item) => item.id === acc.id || item.username === acc.username,
+        );
+        return {
+          ...acc,
+          password:
+            fallback?.password ||
+            (acc.role === "admin" ? "admin01" : "kasir01"),
+        };
+      })
+    : INITIAL_ACCOUNTS;
+
+  return {
+    ...INITIAL_MOCK_DATA,
+    ...parsed,
+    accounts,
+  };
 }
 
 export function MockDataProvider({ children }) {
@@ -347,16 +370,19 @@ export function MockDataProvider({ children }) {
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
-  const updateData = useCallback((updater) => {
-    const updatedData =
-      typeof updater === "function" ? updater(data) : updater;
-    window.localStorage.setItem(
-      MOCK_STORAGE_KEY,
-      JSON.stringify(updatedData),
-    );
-    setData(updatedData);
-    return updatedData;
-  }, [data]);
+  const updateData = useCallback(
+    (updater) => {
+      const updatedData =
+        typeof updater === "function" ? updater(data) : updater;
+      window.localStorage.setItem(
+        MOCK_STORAGE_KEY,
+        JSON.stringify(updatedData),
+      );
+      setData(updatedData);
+      return updatedData;
+    },
+    [data],
+  );
 
   return createElement(
     MockDataContext.Provider,

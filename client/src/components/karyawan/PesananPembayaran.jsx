@@ -23,8 +23,7 @@ const QRIS_PLACEHOLDER_URL =
 export default function PesananPembayaran({
   cartDetails = [],
   cartUsedGram = 0,
-  remainingGramAfterCart = 0,
-  isStockOutOfSync = false,
+  isSubmitting = false,
   onUpdateQty,
   onClearCart,
   onCheckout,
@@ -73,16 +72,18 @@ export default function PesananPembayaran({
   };
 
   const handleSave = () => {
-    if (cartDetails.length === 0 || isInsufficientCash) return;
+    if (cartDetails.length === 0 || isInsufficientCash || isSubmitting) return;
 
-    onCheckout?.({
-      items: cartDetails,
-      totalBill,
-      paymentMethod,
-      cashReceived: paymentMethod === "Tunai" ? cashNum : totalBill,
+    Promise.resolve(
+      onCheckout?.({
+        items: cartDetails,
+        totalBill,
+        paymentMethod,
+        cashReceived: paymentMethod === "Tunai" ? cashNum : totalBill,
+      }),
+    ).then((saved) => {
+      if (saved) setCashRaw("");
     });
-
-    setCashRaw("");
   };
 
   return (
@@ -120,8 +121,6 @@ export default function PesananPembayaran({
           </div>
         ) : (
           cartDetails.map((item) => {
-            const canAddMore = remainingGramAfterCart >= item.takaranGram;
-
             return (
               <div
                 key={item.id}
@@ -129,14 +128,9 @@ export default function PesananPembayaran({
               >
                 <div className="flex items-start justify-between gap-2 min-w-0">
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="text-xs sm:text-[13px] font-bold text-slate-900 leading-snug break-words">
-                        {item.name}
-                      </p>
-                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-white border border-border-main text-slate-600 shrink-0">
-                        {item.size}
-                      </span>
-                    </div>
+                    <p className="text-xs sm:text-[13px] font-bold text-slate-900 leading-snug break-words">
+                      {item.name}
+                    </p>
                     <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
                       {formatRupiah(item.price)} • {item.takaranGram}gr
                     </p>
@@ -159,9 +153,8 @@ export default function PesananPembayaran({
                     <button
                       type="button"
                       aria-label={`Tambah jumlah ${item.name}`}
-                      disabled={!canAddMore}
                       onClick={() => onUpdateQty?.(item.id, 1)}
-                      className="w-7 h-7 rounded-lg bg-brand-mint hover:bg-brand-mint-hover active:scale-95 text-brand-primary flex items-center justify-center transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="w-7 h-7 rounded-lg bg-brand-mint hover:bg-brand-mint-hover active:scale-95 text-brand-primary flex items-center justify-center transition cursor-pointer"
                     >
                       <LuPlus className="w-3.5 h-3.5" />
                     </button>
@@ -178,14 +171,6 @@ export default function PesananPembayaran({
       </div>
 
       {/* Ringkasan Tagihan */}
-      {isStockOutOfSync && (
-        <p
-          role="alert"
-          className="px-3 py-2 rounded-xl bg-danger-bg text-danger-text text-[11px] font-semibold"
-        >
-          Stok berubah di tab lain. Kurangi keranjang sebelum menyimpan.
-        </p>
-      )}
       <div className="px-3 py-2 rounded-xl bg-surface-card border border-border-main flex items-center justify-between gap-2">
         <div>
           <span className="text-[11px] font-bold text-slate-700 block leading-none">
@@ -322,11 +307,11 @@ export default function PesananPembayaran({
         type="button"
         onClick={handleSave}
         disabled={
-          cartDetails.length === 0 || isInsufficientCash || isStockOutOfSync
+          cartDetails.length === 0 || isInsufficientCash || isSubmitting
         }
         className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-brand-primary hover:bg-brand-primary-hover transition shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        Simpan Transaksi
+        {isSubmitting ? "Menyimpan..." : "Simpan Transaksi"}
       </button>
     </div>
   );

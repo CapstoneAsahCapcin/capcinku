@@ -50,7 +50,7 @@ export default function MenuCard({
         }`}
       >
         <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 whitespace-nowrap">
-          {product.size} • {product.takaranGram} gr
+          {product.takaranGram} gr cincau
         </span>
         <div className="flex flex-col items-start gap-2 min-w-0">
           <span className="text-xs sm:text-sm font-extrabold text-slate-900 tabular-nums whitespace-nowrap leading-none">

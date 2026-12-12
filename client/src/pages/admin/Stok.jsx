@@ -1,9 +1,8 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   LuPlus,
   LuPencil,
   LuTrash2,
-  LuRotateCcw,
   LuLayers,
   LuPackage,
 } from "react-icons/lu";
@@ -13,19 +12,19 @@ import FilterSearch from "../../components/FilterSearch";
 import Tabel, { Td } from "../../components/Tabel";
 import TambahStokModal from "../../components/Admin/TambahStokModal";
 import ProdukModal from "../../components/Admin/ProdukModal";
-import EditStokModal from "../../components/Admin/EditStokModal";
 import HapusStokModal from "../../components/Admin/HapusStokModal";
 import KartuStatistik, {
   GridKartuStatistik,
 } from "../../components/KartuStatistik";
 import { useToast } from "../../hooks/useToast";
-import {
-  MOCK_TODAY,
-  SHELF_LIFE_DAYS,
-  useMockData,
-} from "../../services/datamock";
+import { inventoryApi } from "../../services/api";
 
-const TODAY_STR = MOCK_TODAY;
+const today = new Date();
+const TODAY_STR = [
+  today.getFullYear(),
+  String(today.getMonth() + 1).padStart(2, "0"),
+  String(today.getDate()).padStart(2, "0"),
+].join("-");
 
 const addDays = (dateStr, days) => {
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -80,20 +79,19 @@ const MENU_HEADERS = [
 ];
 
 export default function Stok() {
-  const { data, updateData } = useMockData();
   const { showToast } = useToast();
+  const [inventoryItem, setInventoryItem] = useState(null);
+  const [products, setProducts] = useState([]);
+  const [cincauStocks, setCincauStocks] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
   const [activeTab, setActiveTab] = useState("stok");
-  const products = data.products;
-  const cincauStocks = data.stocks;
 
   const [tambahStokOpen, setTambahStokOpen] = useState(false);
   const [produkModal, setProdukModal] = useState({
     open: false,
     product: null,
-  });
-  const [editModal, setEditModal] = useState({
-    open: false,
-    stockItem: null,
   });
   const [hapusModal, setHapusModal] = useState({
     open: false,
@@ -105,7 +103,95 @@ export default function Stok() {
   const [filterMenuStatus, setFilterMenuStatus] = useState("all");
   const [search, setSearch] = useState("");
 
-  const isDiscardedView = filterKondisi === "discarded";
+  useEffect(() => {
+    let active = true;
+
+    async function loadInventory() {
+      setIsLoading(true);
+      setLoadError("");
+      try {
+        const [itemResponse, expiryResponse, productResponse] =
+          await Promise.all([
+            inventoryApi.getItems(),
+            inventoryApi.getExpiryReport(),
+            inventoryApi.getProducts(),
+          ]);
+        const cincau = itemResponse.inventoryItems.find((item) =>
+          item.name.toLowerCase().includes("cincau"),
+        );
+        if (!cincau) {
+          throw new Error(
+            "Bahan inventaris bernama Cincau belum ada di database.",
+          );
+        }
+
+        const [movementResponse] = await Promise.all([
+          inventoryApi.getMovements({
+            inventoryItemId: cincau.id,
+            limit: 200,
+          }),
+        ]);
+        const stockReport = expiryResponse.items.find(
+          (item) => item.inventoryItemId === cincau.id,
+        );
+        const restockNotes = new Map(
+          movementResponse.movements
+            .filter(
+              (movement) =>
+                movement.type === "RESTOCK" &&
+                movement.inventoryBatchId !== null,
+            )
+            .map((movement) => [movement.inventoryBatchId, movement.notes]),
+        );
+        const stocks = (stockReport?.batches || []).map((batch) => ({
+          id: batch.id,
+          entryDate: batch.receivedAt.slice(0, 10),
+          expDate: batch.expiresAt?.slice(0, 10) || "",
+          remainingQty: Number(batch.quantityRemaining),
+          note: restockNotes.get(batch.id) || "",
+          condition: batch.status === "EXPIRED" ? "expired" : "today",
+        }));
+        const mappedProducts = productResponse.products.map((product) => {
+          const cincauRecipe = product.recipes.find(
+            (recipe) => recipe.inventoryItemId === cincau.id,
+          );
+          const takaranGram = Number(cincauRecipe?.quantity) || 0;
+          return {
+            ...product,
+            id: product.id,
+            size: !takaranGram
+              ? "-"
+              : takaranGram <= 100
+                ? "Kecil"
+                : takaranGram <= 150
+                  ? "Sedang"
+                  : "Besar",
+            takaranGram,
+            status: product.isActive ? "Aktif" : "Nonaktif",
+          };
+        });
+
+        if (active) {
+          setInventoryItem(cincau);
+          setCincauStocks(stocks);
+          setProducts(mappedProducts);
+        }
+      } catch (error) {
+        if (active) {
+          setLoadError(
+            error?.message || "Gagal memuat inventaris dari server.",
+          );
+        }
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    }
+
+    loadInventory();
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
 
   const handleSwitchTab = (tab) => {
     setActiveTab(tab);
@@ -115,13 +201,12 @@ export default function Stok() {
   const enrichedStocks = useMemo(() => {
     return [...cincauStocks]
       .sort(
-        (a, b) =>
-          b.entryDate.localeCompare(a.entryDate) || b.id.localeCompare(a.id),
+        (a, b) => b.entryDate.localeCompare(a.entryDate) || b.id - a.id,
       )
       .map((s) => {
-        const daysLeft = diffDays(TODAY_STR, s.expDate);
+        const daysLeft = s.expDate ? diffDays(TODAY_STR, s.expDate) : null;
         const condition =
-          daysLeft < 0
+          daysLeft !== null && daysLeft < 0
             ? "expired"
             : s.entryDate < TODAY_STR
               ? "yesterday"
@@ -151,17 +236,10 @@ export default function Stok() {
   const keyword = search.trim().toLowerCase();
 
   const filteredStocks = enrichedStocks.filter((item) => {
-    if (isDiscardedView) {
-      if ((item.discardedQty || 0) <= 0) return false;
-    } else {
-      if (item.remainingQty <= 0) return false;
-      if (filterKondisi !== "all" && item.condition !== filterKondisi) {
-        return false;
-      }
+    if (item.remainingQty <= 0) return false;
+    if (filterKondisi !== "all" && item.condition !== filterKondisi) {
+      return false;
     }
-
-    const activeQty = isDiscardedView ? item.discardedQty : item.remainingQty;
-    const activeNote = isDiscardedView ? item.discardReason : item.note;
 
     return (
       !keyword ||
@@ -169,9 +247,9 @@ export default function Stok() {
         item.relativeDay,
         formatDateID(item.entryDate),
         formatDateID(item.expDate),
-        `${activeQty} gr`,
-        formatGram(activeQty),
-        activeNote,
+        `${item.remainingQty} gr`,
+        formatGram(item.remainingQty),
+        item.note,
       ].some((val) =>
         String(val ?? "")
           .toLowerCase()
@@ -200,142 +278,86 @@ export default function Stok() {
     return matchSize && matchStatus && matchSearch;
   });
 
-  // 1. Tambah Stok Baru
-  const handleSaveTambahStok = (form) => {
+  const handleSaveTambahStok = async (form) => {
     const qtyNum = Number(form.qty) || 0;
     if (qtyNum <= 0) return "Jumlah cincau masuk harus lebih dari 0 gram.";
+    if (!inventoryItem) return "Bahan cincau belum tersedia di server.";
 
-    updateData((current) => {
-      const nextNum =
-        current.stocks.reduce((max, stock) => {
-          const num = Number(stock.id.replace(/\D/g, "")) || 0;
-          return Math.max(max, num);
-        }, 0) + 1;
-      const newId = `STK-${String(nextNum).padStart(2, "0")}`;
-      return {
-        ...current,
-        stocks: [
-          {
-            id: newId,
-            entryDate: TODAY_STR,
-            expDate: form.exp || addDays(TODAY_STR, SHELF_LIFE_DAYS),
-            remainingQty: qtyNum,
-            discardedQty: 0,
-            note: form.note.trim(),
-            discardReason: "",
-          },
-          ...current.stocks,
-        ],
-      };
-    });
-
-    setTambahStokOpen(false);
-    showToast("Stok cincau berhasil ditambahkan.");
-    return "";
+    try {
+      await inventoryApi.restock(inventoryItem.id, {
+        quantity: qtyNum,
+        expiresAt: form.exp || null,
+        notes: form.note.trim() || null,
+      });
+      setTambahStokOpen(false);
+      setRefreshKey((key) => key + 1);
+      showToast("Stok cincau berhasil ditambahkan.");
+      return "";
+    } catch (error) {
+      return error?.message || "Gagal menambahkan stok.";
+    }
   };
 
-  // 2. Edit Stok
-  const handleSaveEditStok = ({ stockId, remainingQty, expDate, note }) => {
-    updateData((current) => ({
-      ...current,
-      stocks: current.stocks.map((stock) =>
-        stock.id === stockId
-          ? { ...stock, remainingQty, expDate, note }
-          : stock,
-      ),
-    }));
-    setEditModal({ open: false, stockItem: null });
-    showToast("Stok cincau berhasil diperbarui.");
-    return "";
+  const handleSaveHapusStok = async ({ stockId, discardQty, reason }) => {
+    try {
+      await inventoryApi.discardBatch(stockId, {
+        quantity: discardQty,
+        notes: reason,
+      });
+      setHapusModal({ open: false, stockItem: null });
+      setRefreshKey((key) => key + 1);
+      showToast("Stok cincau berhasil dibuang dan tercatat di server.");
+      return "";
+    } catch (error) {
+      return error?.message || "Gagal membuang stok.";
+    }
   };
 
-  // 3. Soft Delete / Buang Stok
-  const handleSaveHapusStok = ({ stockId, discardQty, reason }) => {
-    updateData((current) => ({
-      ...current,
-      stocks: current.stocks.map((stock) =>
-        stock.id === stockId
-          ? {
-              ...stock,
-              remainingQty: Math.max(0, stock.remainingQty - discardQty),
-              discardedQty: (stock.discardedQty || 0) + discardQty,
-              discardReason: reason,
-            }
-          : stock,
-      ),
-    }));
-    setHapusModal({ open: false, stockItem: null });
-    showToast("Stok cincau berhasil dibuang dan diarsipkan.");
-    return "";
-  };
-
-  // 4. Pulihkan Stok dari Arsip Dibuang
-  const handlePulihkanStok = (item) => {
-    updateData((current) => ({
-      ...current,
-      stocks: current.stocks.map((stock) =>
-        stock.id === item.id
-          ? {
-              ...stock,
-              remainingQty: stock.remainingQty + (stock.discardedQty || 0),
-              discardedQty: 0,
-              discardReason: "",
-            }
-          : stock,
-      ),
-    }));
-    showToast("Stok cincau berhasil dipulihkan.");
-  };
-
-  // 5. Tambah / Edit Menu
-  const handleSaveProduk = ({ id, name, size, takaranGram, price, status }) => {
+  const handleSaveProduk = async ({ id, name, takaranGram, price, status }) => {
+    if (!inventoryItem) return "Bahan cincau belum tersedia di server.";
     const duplicate = products.some(
       (p) => p.name.toLowerCase() === name.toLowerCase() && p.id !== id,
     );
     if (duplicate) return "Nama menu sudah terdaftar.";
 
-    if (id) {
-      updateData((current) => ({
-        ...current,
-        products: current.products.map((product) =>
-          product.id === id
-            ? { ...product, name, size, takaranGram, price, status }
-            : product,
-        ),
-      }));
-    } else {
-      updateData((current) => {
-        const nextNum =
-          current.products.reduce((max, product) => {
-            const num = Number(product.id.replace(/\D/g, "")) || 0;
-            return Math.max(max, num);
-          }, 0) + 1;
-        const newId = `PRD-${String(nextNum).padStart(2, "0")}`;
-        return {
-          ...current,
-          products: [
-            ...current.products,
-            { id: newId, name, size, takaranGram, price, status },
-          ],
-        };
-      });
+    const currentProduct = products.find((product) => product.id === id);
+    if (id && !currentProduct) return "Menu tidak ditemukan di server.";
+    if (id && !currentProduct.recipes.some(
+      (recipe) => recipe.inventoryItemId === inventoryItem.id,
+    )) {
+      return "Menu ini belum memiliki resep bahan Cincau.";
     }
 
-    setProdukModal({ open: false, product: null });
-    showToast(
-      id ? "Menu berhasil diperbarui." : "Menu baru berhasil ditambahkan.",
-    );
-    return "";
+    const recipes = [
+      ...(currentProduct?.recipes || [])
+        .filter((recipe) => recipe.inventoryItemId !== inventoryItem.id)
+        .map((recipe) => ({
+          inventoryItemId: recipe.inventoryItemId,
+          quantity: Number(recipe.quantity),
+        })),
+      { inventoryItemId: inventoryItem.id, quantity: takaranGram },
+    ];
+
+    try {
+      const body = {
+        name,
+        price,
+        isActive: status === "Aktif",
+        recipes,
+      };
+      if (id) await inventoryApi.updateProduct(id, body);
+      else await inventoryApi.createProduct(body);
+
+      setProdukModal({ open: false, product: null });
+      setRefreshKey((key) => key + 1);
+      showToast(id ? "Menu berhasil diperbarui." : "Menu baru ditambahkan.");
+      return "";
+    } catch (error) {
+      return error?.message || "Gagal menyimpan menu.";
+    }
   };
 
   const renderStatusBadge = (item) => {
-    if (isDiscardedView) {
-      return (
-        <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-surface-muted text-slate-700">
-          Dibuang
-        </span>
-      );
-    }
     if (item.condition === "expired") {
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-danger-bg text-danger-text">
@@ -358,6 +380,9 @@ export default function Stok() {
   };
 
   const renderExpSubLabel = (daysLeft) => {
+    if (daysLeft === null) {
+      return <span className="text-xs text-slate-500">Tanpa tanggal</span>;
+    }
     if (daysLeft < 0) {
       return (
         <span className="text-xs font-semibold text-danger-primary">
@@ -406,45 +431,21 @@ export default function Stok() {
   );
 
   const renderAksiButtons = (item) => {
-    if (isDiscardedView) {
-      return (
-        <button
-          type="button"
-          onClick={() => handlePulihkanStok(item)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-mint border border-brand-mint-border hover:bg-brand-mint-hover text-brand-primary transition cursor-pointer"
-        >
-          <LuRotateCcw className="w-3.5 h-3.5 shrink-0" />
-          <span>Pulihkan</span>
-        </button>
-      );
-    }
-
     return (
-      <div className="inline-flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => setEditModal({ open: true, stockItem: item })}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-border-main hover:bg-surface-card-hover text-slate-700 transition cursor-pointer"
-        >
-          <LuPencil className="w-3.5 h-3.5 shrink-0" />
-          <span>Edit</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setHapusModal({ open: true, stockItem: item })}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-danger-bg border border-danger-border hover:bg-danger-bg-hover text-danger-text transition cursor-pointer"
-        >
-          <LuTrash2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Buang</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => setHapusModal({ open: true, stockItem: item })}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-danger-bg border border-danger-border hover:bg-danger-bg-hover text-danger-text transition cursor-pointer"
+      >
+        <LuTrash2 className="w-3.5 h-3.5 shrink-0" />
+        <span>Buang</span>
+      </button>
     );
   };
 
   const stokHeaders = [
     "Waktu Masuk",
-    isDiscardedView ? "Jumlah Dibuang" : "Sisa Stok",
+    "Sisa Stok",
     "Kedaluwarsa",
     "Status",
     "Aksi",
@@ -454,7 +455,7 @@ export default function Stok() {
     <section className="space-y-6">
       <SectionHeader
         title="Manajemen Stok Cincau & Menu"
-        subtitle="Stok paling lama otomatis terpakai lebih dulu saat ada penjualan."
+        subtitle="Data stok dan menu diambil dari server."
       >
         {activeTab === "stok" ? (
           <TombolInput
@@ -472,6 +473,19 @@ export default function Stok() {
           />
         )}
       </SectionHeader>
+
+      {loadError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger-text"
+        >
+          {loadError}
+        </p>
+      )}
+
+      {isLoading && (
+        <p className="text-sm text-slate-500">Memuat inventaris dari server...</p>
+      )}
 
       {/* Kartu Ringkasan Stok Aktif & Kedaluwarsa */}
       <GridKartuStatistik cols={2}>
@@ -538,7 +552,6 @@ export default function Stok() {
                   { value: "yesterday", label: "Sisa Kemarin" },
                   { value: "today", label: "Stok Hari Ini" },
                   { value: "expired", label: "Kedaluwarsa" },
-                  { value: "discarded", label: "Dibuang" },
                 ],
               },
             ]}
@@ -547,19 +560,8 @@ export default function Stok() {
           <Tabel
             headers={stokHeaders}
             data={filteredStocks}
-            emptyMessage={
-              isDiscardedView
-                ? "Belum ada riwayat stok cincau yang dibuang."
-                : "Tidak ada stok cincau tersisa untuk filter atau pencarian ini."
-            }
+            emptyMessage="Tidak ada stok cincau tersisa untuk filter atau pencarian ini."
             mobileCard={(item) => {
-              const displayQty = isDiscardedView
-                ? item.discardedQty
-                : item.remainingQty;
-              const displayNote = isDiscardedView
-                ? item.discardReason
-                : item.note;
-
               return {
                 topLeft: {
                   label: "Waktu Masuk",
@@ -570,11 +572,10 @@ export default function Stok() {
                   value: renderStatusBadge(item),
                 },
                 bottomLeft: {
-                  label: isDiscardedView ? "Jumlah Dibuang" : "Sisa Stok",
-                  value: formatGram(displayQty),
-                  valueClass: isDiscardedView
-                    ? "text-slate-700"
-                    : item.condition === "expired"
+                  label: "Sisa Stok",
+                  value: formatGram(item.remainingQty),
+                  valueClass:
+                    item.condition === "expired"
                       ? "text-danger-primary"
                       : item.condition === "yesterday"
                         ? "text-badge-warning-text"
@@ -583,17 +584,16 @@ export default function Stok() {
                 details: [
                   {
                     label: "Kedaluwarsa",
-                    value: `${formatDateID(item.expDate)} (${
-                      item.daysLeft < 0
-                        ? `Lewat ${Math.abs(item.daysLeft)} hari`
-                        : item.daysLeft === 0
-                          ? "Hari ini terakhir"
-                          : `Sisa ${item.daysLeft} hari`
-                    })`,
+                    value: (
+                      <>
+                        {formatDateID(item.expDate)} (
+                        {renderExpSubLabel(item.daysLeft)})
+                      </>
+                    ),
                   },
                   {
-                    label: isDiscardedView ? "Alasan Dibuang" : "Catatan",
-                    value: displayNote || "-",
+                    label: "Catatan",
+                    value: item.note || "-",
                   },
                   {
                     label: "Aksi",
@@ -602,15 +602,7 @@ export default function Stok() {
                 ],
               };
             }}
-            renderRow={(item) => {
-              const displayQty = isDiscardedView
-                ? item.discardedQty
-                : item.remainingQty;
-              const displayNote = isDiscardedView
-                ? item.discardReason
-                : item.note;
-
-              return (
+            renderRow={(item) => (
                 <tr key={item.id}>
                   <Td>
                     <div className="font-bold text-slate-900">
@@ -618,12 +610,12 @@ export default function Stok() {
                     </div>
                     <div className="text-xs text-slate-500 mt-0.5">
                       {formatDateID(item.entryDate)}
-                      {displayNote ? ` • ${displayNote}` : ""}
+                      {item.note ? ` • ${item.note}` : ""}
                     </div>
                   </Td>
                   <Td>
                     <span className="text-sm font-bold text-slate-900">
-                      {formatGram(displayQty)}
+                      {formatGram(item.remainingQty)}
                     </span>
                   </Td>
                   <Td>
@@ -637,8 +629,7 @@ export default function Stok() {
                   <Td>{renderStatusBadge(item)}</Td>
                   <Td className="text-right">{renderAksiButtons(item)}</Td>
                 </tr>
-              );
-            }}
+              )}
           />
         </div>
       )}
@@ -756,7 +747,11 @@ export default function Stok() {
       <TambahStokModal
         isOpen={tambahStokOpen}
         totalValidGram={totalValidGram}
-        defaultExpDate={addDays(TODAY_STR, SHELF_LIFE_DAYS)}
+        defaultExpDate={
+          inventoryItem?.shelfLifeDays
+            ? addDays(TODAY_STR, inventoryItem.shelfLifeDays)
+            : ""
+        }
         onClose={() => setTambahStokOpen(false)}
         onSave={handleSaveTambahStok}
       />
@@ -766,13 +761,6 @@ export default function Stok() {
         initialProduct={produkModal.product}
         onClose={() => setProdukModal({ open: false, product: null })}
         onSave={handleSaveProduk}
-      />
-
-      <EditStokModal
-        isOpen={editModal.open}
-        stockItem={editModal.stockItem}
-        onClose={() => setEditModal({ open: false, stockItem: null })}
-        onSave={handleSaveEditStok}
       />
 
       <HapusStokModal

@@ -60,7 +60,7 @@ export default function ProdukModal({
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanName = form.name.trim();
     const numericPrice = Number(form.price);
@@ -80,14 +80,14 @@ export default function ProdukModal({
     }
 
     setError(
-      onSave({
+      (await onSave({
         id: initialProduct?.id ?? null,
         name: cleanName,
         size: form.size,
         takaranGram: numericTakaran,
         price: numericPrice,
         status: form.status,
-      }) || "",
+      })) || "",
     );
   };
 
