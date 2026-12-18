@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import {
   LuPlus,
   LuMinus,
@@ -17,6 +17,20 @@ const formatRupiah = (amount) =>
 const formatGram = (amount) =>
   `${new Intl.NumberFormat("id-ID").format(Number(amount) || 0)} gr`;
 
+const SIZE_LABELS = {
+  SMALL: "Kecil",
+  MEDIUM: "Sedang",
+  LARGE: "Besar",
+};
+
+function formatSizeLabel(size) {
+  if (!size || size === "-") return "";
+  return SIZE_LABELS[String(size).toUpperCase()] || size;
+}
+
+const MAX_CASH_DIGITS = 9;
+const MAX_CASH_AMOUNT = 100_000_000;
+
 const QRIS_PLACEHOLDER_URL =
   "https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=CAPCINKU-OUTLET-UNAIR-QRIS";
 
@@ -30,9 +44,29 @@ export default function PesananPembayaran({
 }) {
   const [paymentMethod, setPaymentMethod] = useState("Tunai");
   const [cashRaw, setCashRaw] = useState("");
+  const [qrisLoadError, setQrisLoadError] = useState(false);
+
+  const submitLock = useRef(false);
+  const cashInputRef = useRef(null);
+
+  useEffect(() => {
+    if (cartDetails.length === 0) {
+      setCashRaw("");
+    }
+  }, [cartDetails.length]);
+
+  useEffect(() => {
+    if (paymentMethod === "Tunai") {
+      cashInputRef.current?.focus();
+    }
+  }, [paymentMethod]);
 
   const totalBill = useMemo(
-    () => cartDetails.reduce((sum, item) => sum + item.subtotal, 0),
+    () =>
+      cartDetails.reduce(
+        (sum, item) => sum + (item.subtotal ?? item.price * item.qty),
+        0,
+      ),
     [cartDetails],
   );
 
@@ -52,27 +86,50 @@ export default function PesananPembayaran({
   const isInsufficientCash =
     paymentMethod === "Tunai" && totalBill > 0 && cashNum < totalBill;
 
+  const isSaveDisabled =
+    cartDetails.length === 0 ||
+    totalBill <= 0 ||
+    isInsufficientCash ||
+    isSubmitting;
+
+  const handleSelectMethod = (method) => {
+    if (isSubmitting) return;
+    setPaymentMethod(method);
+    if (method === "QRIS") setQrisLoadError(false);
+  };
+
   const handleCashChange = (e) => {
-    const digits = e.target.value.replace(/\D/g, "").replace(/^0+/, "");
+    const digits = e.target.value
+      .replace(/\D/g, "")
+      .replace(/^0+/, "")
+      .slice(0, MAX_CASH_DIGITS);
+    if (Number(digits) > MAX_CASH_AMOUNT) return;
     setCashRaw(digits);
   };
 
   const handleAddTripleZero = () => {
-    if (!cashRaw || cashNum === 0) return;
-    setCashRaw(`${cashRaw}000`);
+    if (!cashRaw || cashNum === 0 || isSubmitting) return;
+    const nextRaw = `${cashRaw}000`;
+    if (nextRaw.length > MAX_CASH_DIGITS || Number(nextRaw) > MAX_CASH_AMOUNT) {
+      return;
+    }
+    setCashRaw(nextRaw);
   };
 
   const handleUangPas = () => {
-    setCashRaw(totalBill > 0 ? String(totalBill) : "");
+    if (totalBill <= 0 || isSubmitting) return;
+    setCashRaw(String(Math.min(totalBill, MAX_CASH_AMOUNT)));
   };
 
   const handleClear = () => {
+    if (isSubmitting) return;
     setCashRaw("");
     onClearCart?.();
   };
 
   const handleSave = () => {
-    if (cartDetails.length === 0 || isInsufficientCash || isSubmitting) return;
+    if (submitLock.current || isSaveDisabled) return;
+    submitLock.current = true;
 
     Promise.resolve(
       onCheckout?.({
@@ -81,9 +138,20 @@ export default function PesananPembayaran({
         paymentMethod,
         cashReceived: paymentMethod === "Tunai" ? cashNum : totalBill,
       }),
-    ).then((saved) => {
-      if (saved) setCashRaw("");
-    });
+    )
+      .then((saved) => {
+        if (saved) setCashRaw("");
+      })
+      .finally(() => {
+        submitLock.current = false;
+      });
+  };
+
+  const handleCashKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleSave();
+    }
   };
 
   return (
@@ -105,8 +173,9 @@ export default function PesananPembayaran({
         {cartDetails.length > 0 && (
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={handleClear}
-            className="px-2 py-1 rounded-lg border border-danger-primary/30 text-[11px] font-bold text-danger-primary hover:bg-danger-primary/5 transition cursor-pointer shrink-0"
+            className="px-2 py-1 rounded-lg border border-danger-primary/30 text-[11px] font-bold text-danger-primary hover:bg-danger-primary/5 transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Kosongi
           </button>
@@ -121,6 +190,9 @@ export default function PesananPembayaran({
           </div>
         ) : (
           cartDetails.map((item) => {
+            const sizeText = formatSizeLabel(item.size);
+            const itemSubtotal = item.subtotal ?? item.price * item.qty;
+
             return (
               <div
                 key={item.id}
@@ -133,6 +205,7 @@ export default function PesananPembayaran({
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
                       {formatRupiah(item.price)} • {item.takaranGram}gr
+                      {sizeText ? ` • ${sizeText}` : ""}
                     </p>
                   </div>
                 </div>
@@ -141,9 +214,10 @@ export default function PesananPembayaran({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      disabled={isSubmitting}
                       aria-label={`Kurangi jumlah ${item.name}`}
                       onClick={() => onUpdateQty?.(item.id, -1)}
-                      className="w-7 h-7 rounded-lg bg-white border border-border-main hover:bg-surface-card-hover active:scale-95 flex items-center justify-center text-slate-700 transition cursor-pointer"
+                      className="w-7 h-7 rounded-lg bg-white border border-border-main hover:bg-surface-card-hover active:scale-95 flex items-center justify-center text-slate-700 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <LuMinus className="w-3.5 h-3.5" />
                     </button>
@@ -152,16 +226,17 @@ export default function PesananPembayaran({
                     </span>
                     <button
                       type="button"
+                      disabled={isSubmitting}
                       aria-label={`Tambah jumlah ${item.name}`}
                       onClick={() => onUpdateQty?.(item.id, 1)}
-                      className="w-7 h-7 rounded-lg bg-brand-mint hover:bg-brand-mint-hover active:scale-95 text-brand-primary flex items-center justify-center transition cursor-pointer"
+                      className="w-7 h-7 rounded-lg bg-brand-mint hover:bg-brand-mint-hover active:scale-95 text-brand-primary flex items-center justify-center transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <LuPlus className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
                   <span className="text-xs sm:text-[13px] font-extrabold text-slate-900 tabular-nums text-right">
-                    {formatRupiah(item.subtotal)}
+                    {formatRupiah(itemSubtotal)}
                   </span>
                 </div>
               </div>
@@ -189,8 +264,9 @@ export default function PesananPembayaran({
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => setPaymentMethod("Tunai")}
-          className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          disabled={isSubmitting}
+          onClick={() => handleSelectMethod("Tunai")}
+          className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
             paymentMethod === "Tunai"
               ? "bg-badge-tunai-bg/60 text-brand-primary border-2 border-brand-primary"
               : "bg-white text-slate-700 border border-border-main hover:bg-surface-card-hover"
@@ -202,8 +278,9 @@ export default function PesananPembayaran({
 
         <button
           type="button"
-          onClick={() => setPaymentMethod("QRIS")}
-          className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          disabled={isSubmitting}
+          onClick={() => handleSelectMethod("QRIS")}
+          className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
             paymentMethod === "QRIS"
               ? "bg-badge-qris-bg/60 text-badge-qris-text border-2 border-badge-qris-text"
               : "bg-white text-slate-700 border border-border-main hover:bg-surface-card-hover"
@@ -229,13 +306,17 @@ export default function PesananPembayaran({
               Rp
             </span>
             <input
+              ref={cashInputRef}
               id="uang-diterima-input"
               type="text"
               inputMode="numeric"
+              disabled={isSubmitting}
+              autoComplete="off"
               placeholder="0"
               value={displayCash}
               onChange={handleCashChange}
-              className="w-full pl-8 pr-3 py-2 text-right text-sm font-extrabold text-slate-900 bg-white border border-border-main rounded-lg tabular-nums focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+              onKeyDown={handleCashKeyDown}
+              className="w-full pl-8 pr-3 py-2 text-right text-sm font-extrabold text-slate-900 bg-white border border-border-main rounded-lg tabular-nums focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
             />
           </div>
 
@@ -243,7 +324,12 @@ export default function PesananPembayaran({
             <button
               type="button"
               onClick={handleAddTripleZero}
-              disabled={cashNum === 0}
+              disabled={
+                cashNum === 0 ||
+                cashRaw.length + 3 > MAX_CASH_DIGITS ||
+                cashNum * 1000 > MAX_CASH_AMOUNT ||
+                isSubmitting
+              }
               className="py-1.5 px-2.5 rounded-lg text-[11px] font-bold bg-white hover:bg-surface-card-hover border border-border-main text-slate-800 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               + .000
@@ -252,7 +338,7 @@ export default function PesananPembayaran({
             <button
               type="button"
               onClick={handleUangPas}
-              disabled={totalBill === 0}
+              disabled={totalBill <= 0 || isSubmitting}
               className="py-1.5 px-2.5 rounded-lg text-[11px] font-bold bg-brand-mint hover:bg-brand-mint-hover text-brand-primary transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Uang Pas
@@ -287,11 +373,24 @@ export default function PesananPembayaran({
             Scan QRIS Outlet
           </span>
           <div className="p-2.5 sm:p-3 bg-white rounded-xl border border-border-main shadow-2xs">
-            <img
-              src={QRIS_PLACEHOLDER_URL}
-              alt="Kode QRIS Pembayaran"
-              className="w-44 h-44 sm:w-52 sm:h-52 lg:w-56 lg:h-56 object-contain"
-            />
+            {qrisLoadError ? (
+              <div className="w-44 h-44 sm:w-52 sm:h-52 lg:w-56 lg:h-56 flex flex-col items-center justify-center gap-2 p-4 text-center bg-surface-muted rounded-lg">
+                <LuQrCode className="w-8 h-8 text-slate-400" />
+                <span className="text-xs font-bold text-slate-700">
+                  Kode QR tidak termuat
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  Periksa koneksi internet atau gunakan QRIS cetak outlet.
+                </span>
+              </div>
+            ) : (
+              <img
+                src={QRIS_PLACEHOLDER_URL}
+                alt="Kode QRIS Pembayaran"
+                onError={() => setQrisLoadError(true)}
+                className="w-44 h-44 sm:w-52 sm:h-52 lg:w-56 lg:h-56 object-contain"
+              />
+            )}
           </div>
           <p className="text-xs text-slate-600 leading-snug max-w-xs">
             Arahkan kamera pelanggan ke kode QR untuk bayar{" "}
@@ -306,9 +405,7 @@ export default function PesananPembayaran({
       <button
         type="button"
         onClick={handleSave}
-        disabled={
-          cartDetails.length === 0 || isInsufficientCash || isSubmitting
-        }
+        disabled={isSaveDisabled}
         className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-brand-primary hover:bg-brand-primary-hover transition shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {isSubmitting ? "Menyimpan..." : "Simpan Transaksi"}

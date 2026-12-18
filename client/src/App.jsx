@@ -117,8 +117,29 @@ function CapcinkuShell() {
 
   if (isRestoringSession) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-bg-main text-sm text-slate-600">
-        Menghubungkan ke server...
+      <div className="min-h-dvh flex flex-col items-center justify-center bg-bg-main px-4 select-none">
+        {/* Ikon / Logo Berdenyut */}
+        <div className="relative flex items-center justify-center mb-5">
+          <span className="absolute inline-flex h-16 w-16 rounded-2xl bg-emerald-500/20 animate-ping" />
+          <img
+            src="/192x192.png"
+            alt="Logo Capcinku"
+            className="relative h-14 w-14 object-contain"
+          />
+        </div>
+
+        {/* Nama Brand & Teks Status */}
+        <h1 className="text-lg font-semibold tracking-tight text-slate-800">
+          Capcinku
+        </h1>
+        <p className="mt-1 text-xs text-slate-500">Memeriksa sesi</p>
+
+        {/* Tiga Titik Animasi */}
+        <div className="mt-5 flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-emerald-600 animate-bounce [animation-delay:-0.3s]" />
+          <span className="h-2 w-2 rounded-full bg-emerald-600 animate-bounce [animation-delay:-0.15s]" />
+          <span className="h-2 w-2 rounded-full bg-emerald-600 animate-bounce" />
+        </div>
       </div>
     );
   }

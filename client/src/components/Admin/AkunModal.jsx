@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { LuX, LuEye, LuEyeOff, LuChevronDown } from "react-icons/lu";
 
 export default function AkunModal({
@@ -7,6 +7,7 @@ export default function AkunModal({
   initialData = null,
   existingAccounts = [],
   activeAdminCount = 0,
+  currentUserId = null,
   onClose,
   onSave,
 }) {
@@ -20,62 +21,123 @@ export default function AkunModal({
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const submitLock = useRef(false);
 
-  const isEdit = mode === "edit";
+  const isEdit = mode === "edit" && Boolean(initialData?.id);
   const isLastAdmin =
     isEdit &&
-    initialData?.role === "admin" &&
-    initialData?.status === "Aktif" &&
+    initialData.role === "admin" &&
+    initialData.status === "Aktif" &&
     activeAdminCount <= 1;
+  const isSelf =
+    isEdit && currentUserId != null && initialData.id === currentUserId;
+  const isRoleOrStatusLocked = isLastAdmin || isSelf;
 
   useEffect(() => {
     if (!isOpen) return;
+    submitLock.current = false;
     setError("");
     setShowPassword(false);
     setIsSubmitting(false);
 
-    if (isEdit && initialData) {
-      setForm({
-        role: initialData.role || "karyawan",
-        username: initialData.username || "",
-        email: initialData.email || "",
-        password: "",
-        status: initialData.status || "Aktif",
-      });
-    } else {
-      setForm({
-        role: "karyawan",
-        username: "",
-        email: "",
-        password: "",
-        status: "Aktif",
-      });
-    }
-  }, [isOpen, isEdit, initialData]);
+    setForm(
+      isEdit
+        ? {
+            role: initialData.role || "karyawan",
+            username: initialData.username || "",
+            email: initialData.email || "",
+            password: "",
+            status: initialData.status || "Aktif",
+          }
+        : {
+            role: "karyawan",
+            username: "",
+            email: "",
+            password: "",
+            status: "Aktif",
+          },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, isEdit, initialData?.id]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && !submitLock.current) onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
+  const updateField = (field, value) => {
+    if (error) setError("");
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (submitLock.current || isSubmitting) return;
 
-    const cleanUsername = form.username.trim();
-    const cleanEmail = form.email.trim();
-    const cleanPassword = form.password.trim();
-
-    if (!cleanUsername || !cleanEmail || (!isEdit && !cleanPassword)) {
+    if (
+      isRoleOrStatusLocked &&
+      (form.role !== initialData.role || form.status !== initialData.status)
+    ) {
       setError(
-        isEdit
-          ? "Username dan email wajib diisi."
-          : "Username, email, dan sandi wajib diisi.",
+        isLastAdmin
+          ? "Minimal harus ada 1 akun Admin aktif."
+          : "Tidak dapat mengubah peran atau menonaktifkan akun sendiri.",
       );
       return;
+    }
+
+    const cleanUsername = form.username.trim();
+    const cleanEmail = form.email.trim().toLowerCase();
+    const rawPassword = form.password;
+
+    if (!cleanUsername || !cleanEmail || (!isEdit && !rawPassword)) {
+      setError(
+        isEdit
+          ? "Nama / username dan email wajib diisi."
+          : "Nama / username, email, dan sandi wajib diisi.",
+      );
+      return;
+    }
+
+    if (cleanUsername.length < 3 || cleanUsername.length > 50) {
+      setError("Nama / username minimal 3 dan maksimal 50 karakter.");
+      return;
+    }
+
+    if (
+      cleanEmail.length > 100 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
+      /\.\./.test(cleanEmail)
+    ) {
+      setError("Format email tidak valid.");
+      return;
+    }
+
+    if (rawPassword) {
+      if (/\s/.test(rawPassword)) {
+        setError("Sandi tidak boleh mengandung spasi.");
+        return;
+      }
+      if (rawPassword.length < 6) {
+        setError("Sandi minimal 6 karakter.");
+        return;
+      }
+      if (rawPassword.length > 72) {
+        setError("Sandi maksimal 72 karakter.");
+        return;
+      }
     }
 
     const isDuplicateUsername = existingAccounts.some(
       (acc) =>
         acc.id !== initialData?.id &&
-        acc.username.toLowerCase() === cleanUsername.toLowerCase(),
+        acc.username?.trim().toLowerCase() === cleanUsername.toLowerCase(),
     );
     if (isDuplicateUsername) {
       setError("Username sudah digunakan akun lain.");
@@ -84,33 +146,52 @@ export default function AkunModal({
 
     const isDuplicateEmail = existingAccounts.some(
       (acc) =>
-        acc.id !== initialData?.id &&
-        acc.email?.toLowerCase() === cleanEmail.toLowerCase(),
+        acc.id !== initialData?.id && acc.email?.toLowerCase() === cleanEmail,
     );
     if (isDuplicateEmail) {
       setError("Email sudah digunakan akun lain.");
       return;
     }
 
-    setError("");
+    if (isEdit) {
+      const isUnchanged =
+        form.role === (initialData.role || "karyawan") &&
+        form.status === (initialData.status || "Aktif") &&
+        cleanUsername === (initialData.username || "").trim() &&
+        cleanEmail === (initialData.email || "").trim().toLowerCase() &&
+        !rawPassword;
+
+      if (isUnchanged) {
+        onClose();
+        return;
+      }
+    }
+
+    submitLock.current = true;
     setIsSubmitting(true);
+
     try {
       const saveError = await onSave({
-        ...form,
+        role: form.role,
+        status: form.status,
         username: cleanUsername,
         email: cleanEmail,
-        ...(cleanPassword ? { password: cleanPassword } : {}),
+        ...(rawPassword ? { password: rawPassword } : {}),
       });
       if (saveError) setError(String(saveError));
     } catch (err) {
       setError(err?.message || "Gagal menyimpan data akun.");
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="akun-modal-title"
       className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
       onClick={() => !isSubmitting && onClose()}
     >
@@ -120,7 +201,10 @@ export default function AkunModal({
       >
         <div className="flex items-center justify-between pb-4 border-b border-border-main">
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900">
+            <h3
+              id="akun-modal-title"
+              className="text-base sm:text-lg font-bold text-slate-900"
+            >
               {isEdit ? "Edit Data Akun" : "Tambah Akun Baru"}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -140,7 +224,7 @@ export default function AkunModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-4">
           {error && (
             <div
               role="alert"
@@ -150,17 +234,20 @@ export default function AkunModal({
             </div>
           )}
 
-          {/* Role & Status */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              <label
+                htmlFor="akun-role"
+                className="block text-xs font-bold text-slate-700 mb-1.5"
+              >
                 Peran (Role)
               </label>
               <div className="relative">
                 <select
+                  id="akun-role"
                   value={form.role}
-                  disabled={isLastAdmin || isSubmitting}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  disabled={isRoleOrStatusLocked || isSubmitting}
+                  onChange={(e) => updateField("role", e.target.value)}
                   className="w-full text-xs font-semibold text-slate-800 bg-white border border-border-main rounded-xl py-2.5 pl-3.5 pr-9 appearance-none focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted disabled:text-slate-500 cursor-pointer"
                 >
                   <option value="karyawan">Karyawan</option>
@@ -171,14 +258,18 @@ export default function AkunModal({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              <label
+                htmlFor="akun-status"
+                className="block text-xs font-bold text-slate-700 mb-1.5"
+              >
                 Status Akun
               </label>
               <div className="relative">
                 <select
+                  id="akun-status"
                   value={form.status}
-                  disabled={isLastAdmin || isSubmitting}
-                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  disabled={isRoleOrStatusLocked || isSubmitting}
+                  onChange={(e) => updateField("status", e.target.value)}
                   className="w-full text-xs font-semibold text-slate-800 bg-white border border-border-main rounded-xl py-2.5 pl-3.5 pr-9 appearance-none focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted disabled:text-slate-500 cursor-pointer"
                 >
                   <option value="Aktif">Aktif</option>
@@ -189,49 +280,61 @@ export default function AkunModal({
             </div>
           </div>
 
-          {isLastAdmin && (
+          {isRoleOrStatusLocked && (
             <p className="text-[11px] text-badge-warning-text bg-badge-warning-bg border border-badge-warning-border px-3 py-2 rounded-xl">
-              Minimal harus ada 1 akun Admin aktif. Role dan status tidak dapat
-              diubah.
+              {isLastAdmin
+                ? "Minimal harus ada 1 akun Admin aktif. Role dan status tidak dapat diubah."
+                : "Role dan status akun yang sedang digunakan tidak dapat diubah."}
             </p>
           )}
 
-          {/* Username & Email */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              <label
+                htmlFor="akun-username"
+                className="block text-xs font-bold text-slate-700 mb-1.5"
+              >
                 Username
               </label>
               <input
+                id="akun-username"
                 type="text"
-                required
+                maxLength={50}
+                autoComplete="username"
                 disabled={isSubmitting}
                 value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value })}
-                placeholder="Contoh: siti.kasir"
+                onChange={(e) => updateField("username", e.target.value)}
+                placeholder="Contoh: Budi Santoso"
                 className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 px-3.5 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              <label
+                htmlFor="akun-email"
+                className="block text-xs font-bold text-slate-700 mb-1.5"
+              >
                 Email
               </label>
               <input
+                id="akun-email"
                 type="email"
-                required
+                maxLength={100}
+                autoComplete="email"
                 disabled={isSubmitting}
                 value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                onChange={(e) => updateField("email", e.target.value)}
                 placeholder="nama@capcinku.id"
                 className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 px-3.5 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
               />
             </div>
           </div>
 
-          {/* Sandi Baru / Reset Sandi */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+            <label
+              htmlFor="akun-password"
+              className="block text-xs font-bold text-slate-700 mb-1.5"
+            >
               {isEdit ? "Reset Sandi Baru" : "Sandi Login"}{" "}
               {isEdit && (
                 <span className="text-slate-400 font-normal">(Opsional)</span>
@@ -239,15 +342,17 @@ export default function AkunModal({
             </label>
             <div className="relative">
               <input
+                id="akun-password"
                 type={showPassword ? "text" : "password"}
-                required={!isEdit}
+                maxLength={72}
+                autoComplete="new-password"
                 disabled={isSubmitting}
                 value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                onChange={(e) => updateField("password", e.target.value)}
                 placeholder={
                   isEdit
                     ? "Kosongkan jika tidak ingin mengubah sandi"
-                    : "Masukkan sandi awal pengguna"
+                    : "Minimal 6 karakter tanpa spasi"
                 }
                 className="w-full text-xs sm:text-sm text-slate-800 bg-white border border-border-main rounded-xl py-2.5 pl-3.5 pr-10 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
               />
@@ -266,7 +371,6 @@ export default function AkunModal({
             </div>
           </div>
 
-          {/* Actions */}
           <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 pt-4 border-t border-border-main">
             <button
               type="button"

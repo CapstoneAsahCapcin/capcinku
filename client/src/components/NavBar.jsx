@@ -1,5 +1,4 @@
 import {
-  LuCupSoda,
   LuUser,
   LuShieldCheck,
   LuLogOut,
@@ -22,7 +21,6 @@ const TABS_BY_ROLE = {
       to: "/admin/peramalan",
       label: "Peramalan AI",
       icon: LuSparkles,
-      requiresAdvanced: true,
     },
     { to: "/admin/kelola-akun", label: "Kelola Akun", icon: LuUsers },
   ],
@@ -60,8 +58,12 @@ export default function NavBar({
             {/* Logo, Judul & Logout Mobile */}
             <div className="flex items-center justify-between gap-3 min-w-0">
               <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-brand-primary border-2 border-white/30 flex items-center justify-center text-white shadow-inner shrink-0">
-                  <LuCupSoda className="w-5 h-5 sm:w-6 sm:h-6" />
+                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-brand-primary border-2 border-white/30 flex items-center justify-center overflow-hidden shadow-inner shrink-0">
+                  <img
+                    src="/logo.png"
+                    alt="Logo Capcinku"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <div className="min-w-0">
                   <h1 className="text-base sm:text-xl font-bold text-slate-950 leading-tight truncate">
@@ -84,37 +86,39 @@ export default function NavBar({
               </button>
             </div>
 
-            {/* Badge User, Mode Mahir & Logout Tablet/Desktop */}
+            {/* Badge User, Mode Mahir (Karyawan) & Logout Tablet/Desktop */}
             <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-2.5">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={advancedMode}
-                onClick={onToggleAdvancedMode}
-                title="Aktifkan atau nonaktifkan fitur Mode Mahir (Peramalan AI)"
-                className={`px-3 py-1.5 rounded-full border text-xs font-bold flex items-center gap-2 transition shrink-0 cursor-pointer ${
-                  advancedMode
-                    ? "bg-white text-brand-primary border-brand-primary/30 shadow-2xs"
-                    : "bg-white/55 hover:bg-white/80 text-slate-700 border-black/10"
-                }`}
-              >
-                <LuSparkles
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    advancedMode ? "text-brand-primary" : "text-slate-500"
-                  }`}
-                />
-                <span>Mode Mahir</span>
-                <span
-                  aria-hidden="true"
-                  className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
+              {!isAdmin && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={advancedMode}
+                  onClick={onToggleAdvancedMode}
+                  title="Aktifkan atau nonaktifkan fitur Mode Mahir (Feedback Ramalan)"
+                  className={`px-3 py-1.5 rounded-full border text-xs font-bold flex items-center gap-2 transition shrink-0 cursor-pointer ${
                     advancedMode
-                      ? "bg-brand-primary justify-end"
-                      : "bg-slate-300 justify-start"
+                      ? "bg-white text-brand-primary border-brand-primary/30 shadow-2xs"
+                      : "bg-white/55 hover:bg-white/80 text-slate-700 border-black/10"
                   }`}
                 >
-                  <span className="w-3 h-3 rounded-full bg-white shadow-2xs" />
-                </span>
-              </button>
+                  <LuSparkles
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      advancedMode ? "text-brand-primary" : "text-slate-500"
+                    }`}
+                  />
+                  <span>Mode Mahir</span>
+                  <span
+                    aria-hidden="true"
+                    className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
+                      advancedMode
+                        ? "bg-brand-primary justify-end"
+                        : "bg-slate-300 justify-start"
+                    }`}
+                  >
+                    <span className="w-3 h-3 rounded-full bg-white shadow-2xs" />
+                  </span>
+                </button>
+              )}
 
               <div className="bg-white/55 backdrop-blur-sm border border-black/10 px-3 sm:px-3.5 py-1.5 rounded-full flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-900 min-w-0">
                 {isAdmin ? (

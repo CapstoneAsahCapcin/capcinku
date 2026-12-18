@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import {
   LuPlus,
   LuPencil,
@@ -11,22 +11,78 @@ import TombolInput from "../../components/Admin/TombolInput";
 import FilterSearch from "../../components/FilterSearch";
 import Tabel, { Td } from "../../components/Tabel";
 import TambahStokModal from "../../components/Admin/TambahStokModal";
+import EditStokModal from "../../components/Admin/EditStokModal";
 import ProdukModal from "../../components/Admin/ProdukModal";
 import HapusStokModal from "../../components/Admin/HapusStokModal";
 import KartuStatistik, {
   GridKartuStatistik,
 } from "../../components/KartuStatistik";
 import { useToast } from "../../hooks/useToast";
-import { apiRequest, inventoryApi } from "../../services/api";
+import { inventoryApi } from "../../services/api";
 
 const SYNCED_PRODUCTS_KEY = "capcinku.synced-products.v1";
+const STOK_CACHE_KEY = "capcinku.stok-inventory-cache.v1";
+const AUTO_REFRESH_INTERVAL_MS = 20_000;
 
-const today = new Date();
-const TODAY_STR = [
-  today.getFullYear(),
-  String(today.getMonth() + 1).padStart(2, "0"),
-  String(today.getDate()).padStart(2, "0"),
-].join("-");
+const SIZE_LABELS = {
+  SMALL: "Kecil",
+  MEDIUM: "Sedang",
+  LARGE: "Besar",
+};
+
+const SIZE_TO_API = {
+  Kecil: "SMALL",
+  Sedang: "MEDIUM",
+  Besar: "LARGE",
+  SMALL: "SMALL",
+  MEDIUM: "MEDIUM",
+  LARGE: "LARGE",
+};
+
+function resolveSizeLabel(product, takaranGram) {
+  const apiSize = String(product?.size || "")
+    .trim()
+    .toUpperCase();
+  if (SIZE_LABELS[apiSize]) return SIZE_LABELS[apiSize];
+  if (!takaranGram) return "-";
+  if (takaranGram <= 100) return "Kecil";
+  if (takaranGram <= 150) return "Sedang";
+  return "Besar";
+}
+
+function resolveApiSize(sizeLabel, takaranGram) {
+  if (sizeLabel && SIZE_TO_API[sizeLabel]) return SIZE_TO_API[sizeLabel];
+  if (takaranGram <= 100) return "SMALL";
+  if (takaranGram <= 150) return "MEDIUM";
+  return "LARGE";
+}
+
+const readStokCache = () => {
+  try {
+    const raw = localStorage.getItem(STOK_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      inventoryItem: parsed.inventoryItem ?? null,
+      cincauStocks: Array.isArray(parsed.cincauStocks)
+        ? parsed.cincauStocks
+        : [],
+      products: Array.isArray(parsed.products) ? parsed.products : [],
+    };
+  } catch {
+    return null;
+  }
+};
+
+const getTodayStr = () => {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+};
 
 const addDays = (dateStr, days) => {
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -91,16 +147,26 @@ const MENU_HEADERS = [
 
 export default function Stok() {
   const { showToast } = useToast();
-  const [inventoryItem, setInventoryItem] = useState(null);
-  const [products, setProducts] = useState([]);
-  const [cincauStocks, setCincauStocks] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const initialCache = useMemo(() => readStokCache(), []);
+
+  const [inventoryItem, setInventoryItem] = useState(
+    () => initialCache?.inventoryItem ?? null,
+  );
+  const [products, setProducts] = useState(() => initialCache?.products ?? []);
+  const [cincauStocks, setCincauStocks] = useState(
+    () => initialCache?.cincauStocks ?? [],
+  );
+  const [isLoading, setIsLoading] = useState(() => !initialCache);
   const [isCreatingItem, setIsCreatingItem] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [activeTab, setActiveTab] = useState("stok");
 
   const [tambahStokOpen, setTambahStokOpen] = useState(false);
+  const [editModal, setEditModal] = useState({
+    open: false,
+    stockItem: null,
+  });
   const [produkModal, setProdukModal] = useState({
     open: false,
     product: null,
@@ -115,68 +181,72 @@ export default function Stok() {
   const [filterMenuStatus, setFilterMenuStatus] = useState("all");
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    let active = true;
+  const lastSnapshotRef = useRef(
+    initialCache ? JSON.stringify(initialCache) : "",
+  );
+  const isFetchingRef = useRef(false);
 
-    async function loadInventory() {
+  const fetchAndSyncInventory = useCallback(async ({ silent = false } = {}) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+
+    if (!silent && !lastSnapshotRef.current) {
       setIsLoading(true);
-      setLoadError("");
-      try {
-        const [itemResponse, expiryResponse, productResponse] =
-          await Promise.all([
-            inventoryApi.getItems(),
-            inventoryApi.getExpiryReport(),
-            inventoryApi.getProducts(),
-          ]);
+    }
 
-        const cincau = itemResponse.inventoryItems.find((item) =>
-          item.name.toLowerCase().includes("cincau"),
-        );
+    try {
+      const [itemResponse, expiryResponse, productResponse] = await Promise.all(
+        [
+          inventoryApi.getItems(),
+          inventoryApi.getExpiryReport(),
+          inventoryApi.getProducts(),
+        ],
+      );
 
-        if (!cincau) {
-          if (active) {
-            setInventoryItem(null);
-            setCincauStocks([]);
-            setProducts([]);
-            setLoadError(
-              "Bahan inventaris bernama Cincau belum ada di database.",
-            );
-          }
-          return;
-        }
+      const cincau = (itemResponse?.inventoryItems || []).find((item) =>
+        item.name.toLowerCase().includes("cincau"),
+      );
 
-        const multiplier = getUnitMultiplier(cincau.unit);
-        const movementResponse = await inventoryApi.getMovements({
-          inventoryItemId: cincau.id,
-          limit: 200,
-        });
+      if (!cincau) {
+        lastSnapshotRef.current = "";
+        localStorage.removeItem(STOK_CACHE_KEY);
+        setInventoryItem(null);
+        setCincauStocks([]);
+        setProducts([]);
+        setLoadError("Bahan inventaris bernama Cincau belum ada di database.");
+        return;
+      }
 
-        const stockReport = expiryResponse.items.find(
-          (item) => item.inventoryItemId === cincau.id,
-        );
-        const restockNotes = new Map(
-          movementResponse.movements
-            .filter(
-              (movement) =>
-                movement.type === "RESTOCK" &&
-                movement.inventoryBatchId !== null,
-            )
-            .map((movement) => [movement.inventoryBatchId, movement.notes]),
-        );
+      const multiplier = getUnitMultiplier(cincau.unit);
+      const movementResponse = await inventoryApi.getMovements({
+        inventoryItemId: cincau.id,
+        limit: 200,
+      });
 
-        const stocks = (stockReport?.batches || []).map((batch) => ({
-          id: batch.id,
-          entryDate: batch.receivedAt.slice(0, 10),
-          expDate: batch.expiresAt?.slice(0, 10) || "",
-          remainingQty: Math.round(
-            Number(batch.quantityRemaining) * multiplier,
-          ),
-          note: restockNotes.get(batch.id) || "",
-          backendStatus: batch.status,
-        }));
+      const stockReport = (expiryResponse?.items || []).find(
+        (item) => item.inventoryItemId === cincau.id,
+      );
+      const restockNotes = new Map(
+        (movementResponse?.movements || [])
+          .filter(
+            (movement) =>
+              movement.type === "RESTOCK" && movement.inventoryBatchId !== null,
+          )
+          .map((movement) => [movement.inventoryBatchId, movement.notes]),
+      );
 
-        const mappedProducts = productResponse.products.map((product) => {
-          const cincauRecipe = product.recipes.find(
+      const stocks = (stockReport?.batches || []).map((batch) => ({
+        id: batch.id,
+        entryDate: batch.receivedAt.slice(0, 10),
+        expDate: batch.expiresAt?.slice(0, 10) || "",
+        remainingQty: Math.round(Number(batch.quantityRemaining) * multiplier),
+        note: restockNotes.get(batch.id) || "",
+        backendStatus: batch.status,
+      }));
+
+      const mappedProducts = (productResponse?.products || []).map(
+        (product) => {
+          const cincauRecipe = (product.recipes || []).find(
             (recipe) => recipe.inventoryItemId === cincau.id,
           );
           const takaranGram = Math.round(
@@ -186,56 +256,95 @@ export default function Stok() {
             ...product,
             id: product.id,
             price: Number(product.price) || 0,
-            size: !takaranGram
-              ? "-"
-              : takaranGram <= 100
-                ? "Kecil"
-                : takaranGram <= 150
-                  ? "Sedang"
-                  : "Besar",
+            size: resolveSizeLabel(product, takaranGram),
             takaranGram,
             status: product.isActive ? "Aktif" : "Nonaktif",
           };
-        });
+        },
+      );
 
+      const nextPayload = {
+        inventoryItem: cincau,
+        cincauStocks: stocks,
+        products: mappedProducts,
+      };
+      const nextSnapshot = JSON.stringify(nextPayload);
+
+      setLoadError("");
+      if (nextSnapshot !== lastSnapshotRef.current) {
+        lastSnapshotRef.current = nextSnapshot;
+        localStorage.setItem(STOK_CACHE_KEY, nextSnapshot);
         localStorage.setItem(
           SYNCED_PRODUCTS_KEY,
           JSON.stringify(
             mappedProducts.filter((p) => p.isActive && p.takaranGram > 0),
           ),
         );
-
-        if (active) {
-          setInventoryItem(cincau);
-          setCincauStocks(stocks);
-          setProducts(mappedProducts);
-        }
-      } catch (error) {
-        if (active) {
-          setLoadError(
-            error?.message || "Gagal memuat inventaris dari server.",
-          );
-        }
-      } finally {
-        if (active) setIsLoading(false);
+        setInventoryItem(cincau);
+        setCincauStocks(stocks);
+        setProducts(mappedProducts);
       }
+    } catch (error) {
+      if (!lastSnapshotRef.current) {
+        setLoadError(error?.message || "Gagal memuat inventaris dari server.");
+      }
+    } finally {
+      isFetchingRef.current = false;
+      setIsLoading(false);
     }
+  }, []);
 
-    loadInventory();
-    return () => {
-      active = false;
+  useEffect(() => {
+    fetchAndSyncInventory({ silent: Boolean(lastSnapshotRef.current) });
+  }, [refreshKey, fetchAndSyncInventory]);
+
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        fetchAndSyncInventory({ silent: true });
+      }
     };
-  }, [refreshKey]);
+
+    const handleStorageSync = (e) => {
+      if (e.key === STOK_CACHE_KEY && e.newValue) {
+        const cached = readStokCache();
+        if (cached && e.newValue !== lastSnapshotRef.current) {
+          lastSnapshotRef.current = e.newValue;
+          setInventoryItem(cached.inventoryItem);
+          setCincauStocks(cached.cincauStocks);
+          setProducts(cached.products);
+        }
+      } else if (e.key === SYNCED_PRODUCTS_KEY) {
+        fetchAndSyncInventory({ silent: true });
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchAndSyncInventory({ silent: true });
+      }
+    }, AUTO_REFRESH_INTERVAL_MS);
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener("storage", handleStorageSync);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("storage", handleStorageSync);
+    };
+  }, [fetchAndSyncInventory]);
 
   const handleCreateCincauItem = async () => {
     setIsCreatingItem(true);
     try {
-      const body = { name: "Cincau", unit: "gr", shelfLifeDays: 3 };
-      if (inventoryApi.createItem) {
-        await inventoryApi.createItem(body);
-      } else {
-        await apiRequest("/api/inventory/items", { method: "POST", body });
-      }
+      await inventoryApi.createItem({
+        name: "Cincau",
+        unit: "gr",
+        shelfLifeDays: 3,
+      });
       showToast("Bahan inventaris Cincau berhasil dibuat.");
       setRefreshKey((key) => key + 1);
     } catch (error) {
@@ -250,27 +359,29 @@ export default function Stok() {
     setSearch("");
   };
 
+  const todayStr = getTodayStr();
+
   const enrichedStocks = useMemo(() => {
     return [...cincauStocks]
       .sort((a, b) => b.entryDate.localeCompare(a.entryDate) || b.id - a.id)
       .map((s) => {
-        const daysLeft = s.expDate ? diffDays(TODAY_STR, s.expDate) : null;
+        const daysLeft = s.expDate ? diffDays(todayStr, s.expDate) : null;
         const isExpired =
           s.backendStatus === "EXPIRED" || (daysLeft !== null && daysLeft < 0);
         const condition = isExpired
           ? "expired"
-          : s.entryDate < TODAY_STR
+          : s.entryDate < todayStr
             ? "yesterday"
             : "today";
 
         return {
           ...s,
-          relativeDay: getRelativeDayLabel(s.entryDate, TODAY_STR),
+          relativeDay: getRelativeDayLabel(s.entryDate, todayStr),
           daysLeft,
           condition,
         };
       });
-  }, [cincauStocks]);
+  }, [cincauStocks, todayStr]);
 
   const totalValidGram = useMemo(() => {
     return enrichedStocks
@@ -353,6 +464,33 @@ export default function Stok() {
     }
   };
 
+  const handleSaveEditStok = async ({
+    stockId,
+    remainingQty,
+    expDate,
+    note,
+  }) => {
+    if (!inventoryItem) return "Bahan cincau belum tersedia di server.";
+    const multiplier = getUnitMultiplier(inventoryItem.unit);
+    const payload = {
+      quantityRemaining: Number(remainingQty) / multiplier,
+      expiresAt: expDate
+        ? new Date(`${expDate}T23:59:59.999Z`).toISOString()
+        : null,
+      notes: note?.trim() || null,
+    };
+
+    try {
+      await inventoryApi.updateBatch(stockId, payload);
+      setEditModal({ open: false, stockItem: null });
+      setRefreshKey((key) => key + 1);
+      showToast("Perubahan stok cincau berhasil disimpan.");
+      return "";
+    } catch (error) {
+      return error?.message || "Gagal memperbarui stok.";
+    }
+  };
+
   const handleSaveHapusStok = async ({ stockId, discardQty, reason }) => {
     if (!inventoryItem) return "Bahan cincau belum tersedia di server.";
     const multiplier = getUnitMultiplier(inventoryItem.unit);
@@ -371,7 +509,14 @@ export default function Stok() {
     }
   };
 
-  const handleSaveProduk = async ({ id, name, takaranGram, price, status }) => {
+  const handleSaveProduk = async ({
+    id,
+    name,
+    size,
+    takaranGram,
+    price,
+    status,
+  }) => {
     if (!inventoryItem) return "Bahan cincau belum tersedia di server.";
     const duplicate = products.some(
       (p) => p.name.toLowerCase() === name.trim().toLowerCase() && p.id !== id,
@@ -399,6 +544,7 @@ export default function Stok() {
       const body = {
         name: name.trim(),
         price: Number(price),
+        size: resolveApiSize(size, Number(takaranGram)),
         isActive: status === "Aktif",
         recipes,
       };
@@ -487,8 +633,16 @@ export default function Stok() {
     </span>
   );
 
-  const renderAksiButtons = (item) => {
-    return (
+  const renderAksiButtons = (item) => (
+    <div className="inline-flex items-center justify-end gap-1.5">
+      <button
+        type="button"
+        onClick={() => setEditModal({ open: true, stockItem: item })}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-border-main hover:bg-surface-card-hover text-slate-700 transition cursor-pointer"
+      >
+        <LuPencil className="w-3.5 h-3.5 shrink-0" />
+        <span>Edit</span>
+      </button>
       <button
         type="button"
         onClick={() => setHapusModal({ open: true, stockItem: item })}
@@ -497,8 +651,8 @@ export default function Stok() {
         <LuTrash2 className="w-3.5 h-3.5 shrink-0" />
         <span>Buang</span>
       </button>
-    );
-  };
+    </div>
+  );
 
   const stokHeaders = [
     "Waktu Masuk",
@@ -556,7 +710,6 @@ export default function Stok() {
         </p>
       )}
 
-      {/* Kartu Ringkasan Stok Aktif & Kedaluwarsa */}
       <GridKartuStatistik cols={2}>
         <KartuStatistik
           title="Stok Aktif"
@@ -572,7 +725,6 @@ export default function Stok() {
         />
       </GridKartuStatistik>
 
-      {/* Sub-Tab Navigasi */}
       <div className="inline-flex p-1 rounded-xl bg-surface-muted border border-border-main">
         <button
           type="button"
@@ -604,7 +756,6 @@ export default function Stok() {
         </button>
       </div>
 
-      {/* TAB 1: STOK HARIAN CINCAU */}
       {activeTab === "stok" && (
         <div className="space-y-4">
           <FilterSearch
@@ -630,47 +781,45 @@ export default function Stok() {
             headers={stokHeaders}
             data={filteredStocks}
             emptyMessage="Tidak ada stok cincau tersisa untuk filter atau pencarian ini."
-            mobileCard={(item) => {
-              return {
-                topLeft: {
-                  label: "Waktu Masuk",
-                  value: `${item.relativeDay} (${formatDateID(item.entryDate)})`,
+            mobileCard={(item) => ({
+              topLeft: {
+                label: "Waktu Masuk",
+                value: `${item.relativeDay} (${formatDateID(item.entryDate)})`,
+              },
+              topRight: {
+                label: "Status",
+                value: renderStatusBadge(item),
+              },
+              bottomLeft: {
+                label: "Sisa Stok",
+                value: formatGram(item.remainingQty),
+                valueClass:
+                  item.condition === "expired"
+                    ? "text-danger-primary"
+                    : item.condition === "yesterday"
+                      ? "text-badge-warning-text"
+                      : "text-brand-primary",
+              },
+              details: [
+                {
+                  label: "Kedaluwarsa",
+                  value: (
+                    <>
+                      {formatDateID(item.expDate)} (
+                      {renderExpSubLabel(item.daysLeft)})
+                    </>
+                  ),
                 },
-                topRight: {
-                  label: "Status",
-                  value: renderStatusBadge(item),
+                {
+                  label: "Catatan",
+                  value: item.note || "-",
                 },
-                bottomLeft: {
-                  label: "Sisa Stok",
-                  value: formatGram(item.remainingQty),
-                  valueClass:
-                    item.condition === "expired"
-                      ? "text-danger-primary"
-                      : item.condition === "yesterday"
-                        ? "text-badge-warning-text"
-                        : "text-brand-primary",
+                {
+                  label: "Aksi",
+                  value: renderAksiButtons(item),
                 },
-                details: [
-                  {
-                    label: "Kedaluwarsa",
-                    value: (
-                      <>
-                        {formatDateID(item.expDate)} (
-                        {renderExpSubLabel(item.daysLeft)})
-                      </>
-                    ),
-                  },
-                  {
-                    label: "Catatan",
-                    value: item.note || "-",
-                  },
-                  {
-                    label: "Aksi",
-                    value: renderAksiButtons(item),
-                  },
-                ],
-              };
-            }}
+              ],
+            })}
             renderRow={(item) => (
               <tr key={item.id}>
                 <Td>
@@ -703,7 +852,6 @@ export default function Stok() {
         </div>
       )}
 
-      {/* TAB 2: DAFTAR MENU, HARGA & TAKARAN */}
       {activeTab === "menu" && (
         <div className="space-y-4">
           <FilterSearch
@@ -812,22 +960,29 @@ export default function Stok() {
         </div>
       )}
 
-      {/* MODALS */}
       <TambahStokModal
         isOpen={tambahStokOpen}
         totalValidGram={totalValidGram}
         defaultExpDate={
           inventoryItem?.shelfLifeDays
-            ? addDays(TODAY_STR, inventoryItem.shelfLifeDays)
+            ? addDays(todayStr, inventoryItem.shelfLifeDays)
             : ""
         }
         onClose={() => setTambahStokOpen(false)}
         onSave={handleSaveTambahStok}
       />
 
+      <EditStokModal
+        isOpen={editModal.open}
+        stockItem={editModal.stockItem}
+        onClose={() => setEditModal({ open: false, stockItem: null })}
+        onSave={handleSaveEditStok}
+      />
+
       <ProdukModal
         isOpen={produkModal.open}
         initialProduct={produkModal.product}
+        existingProducts={products}
         onClose={() => setProdukModal({ open: false, product: null })}
         onSave={handleSaveProduk}
       />

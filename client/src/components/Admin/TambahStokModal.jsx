@@ -1,8 +1,31 @@
 import { useState, useEffect, useRef } from "react";
 import { LuX } from "react-icons/lu";
 
+const MAX_QTY = 1_000_000;
+const MAX_EXP_DAYS = 365;
+
 const formatGram = (val) =>
   `${new Intl.NumberFormat("id-ID").format(Number(val) || 0)} gr`;
+
+const getLocalDateStr = (offsetDays = 0) => {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const isValidDateString = (dateStr) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+};
 
 export default function TambahStokModal({
   isOpen,
@@ -13,11 +36,16 @@ export default function TambahStokModal({
 }) {
   const [form, setForm] = useState({
     qty: "",
-    exp: defaultExpDate,
+    exp: "",
     note: "",
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const dialogRef = useRef(null);
+  const submitLock = useRef(false);
+
+  const todayStr = getLocalDateStr();
+  const maxExpStr = getLocalDateStr(MAX_EXP_DAYS);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -27,21 +55,76 @@ export default function TambahStokModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    submitLock.current = false;
+    setIsSubmitting(false);
+    setError("");
     setForm({
       qty: "",
-      exp: defaultExpDate,
+      exp: String(defaultExpDate || "").slice(0, 10),
       note: "",
     });
-    setError("");
-  }, [isOpen, defaultExpDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  const updateField = (field, value) => {
+    if (error) setError("");
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if ((Number(form.qty) || 0) <= 0) {
+    if (submitLock.current || isSubmitting) return;
+
+    const rawQty = String(form.qty ?? "").trim();
+    if (!rawQty) {
+      setError("Jumlah cincau masuk wajib diisi.");
+      return;
+    }
+
+    const qtyNum = Number(rawQty);
+    if (!/^\d+$/.test(rawQty) || qtyNum <= 0) {
       setError("Jumlah cincau masuk harus lebih dari 0 gram.");
       return;
     }
-    setError((await onSave(form)) || "");
+    if (qtyNum > MAX_QTY) {
+      setError("Jumlah cincau masuk maksimal 1.000.000 gr.");
+      return;
+    }
+
+    const cleanExp = String(form.exp || "").trim();
+    if (!cleanExp) {
+      setError("Tanggal kedaluwarsa wajib diisi.");
+      return;
+    }
+    if (!isValidDateString(cleanExp)) {
+      setError("Format tanggal kedaluwarsa tidak valid.");
+      return;
+    }
+    if (cleanExp < todayStr) {
+      setError("Tanggal kedaluwarsa tidak boleh lebih awal dari hari ini.");
+      return;
+    }
+    if (cleanExp > maxExpStr) {
+      setError("Tanggal kedaluwarsa maksimal 1 tahun dari hari ini.");
+      return;
+    }
+
+    submitLock.current = true;
+    setIsSubmitting(true);
+
+    try {
+      const saveError = await onSave({
+        qty: qtyNum,
+        exp: cleanExp,
+        note: form.note.trim().slice(0, 255),
+      });
+      if (saveError) setError(String(saveError));
+    } catch (err) {
+      setError(err?.message || "Gagal menyimpan stok baru.");
+    } finally {
+      submitLock.current = false;
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -51,10 +134,10 @@ export default function TambahStokModal({
       className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none border-0 bg-transparent p-4 text-slate-800 backdrop:bg-slate-900/50 backdrop:backdrop-blur-[2px]"
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        if (!submitLock.current) onClose();
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !submitLock.current) onClose();
       }}
     >
       <div className="flex min-h-full items-center justify-center">
@@ -77,15 +160,16 @@ export default function TambahStokModal({
             </div>
             <button
               type="button"
+              disabled={isSubmitting}
               aria-label="Tutup Dialog"
               onClick={onClose}
-              className="text-slate-400 hover:text-slate-700 p-1 rounded-full hover:bg-surface-muted transition cursor-pointer"
+              className="text-slate-400 hover:text-slate-700 p-1 rounded-full hover:bg-surface-muted transition cursor-pointer disabled:opacity-50"
             >
               <LuX className="w-4 h-4 stroke-[2.5]" />
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-1">
             {error && (
               <p
                 role="alert"
@@ -105,14 +189,16 @@ export default function TambahStokModal({
                 </label>
                 <input
                   id="jumlah-gram-masuk"
-                  type="number"
-                  min="100"
-                  step="100"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={7}
                   autoFocus
-                  required={Boolean(defaultExpDate)}
+                  disabled={isSubmitting}
                   value={form.qty}
-                  onChange={(e) => setForm({ ...form, qty: e.target.value })}
-                  className="w-full text-xs font-bold text-slate-800 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                  onChange={(e) =>
+                    updateField("qty", e.target.value.replace(/\D/g, ""))
+                  }
+                  className="w-full text-xs font-bold text-slate-800 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
                 />
               </div>
 
@@ -126,10 +212,12 @@ export default function TambahStokModal({
                 <input
                   id="tgl-exp-baru"
                   type="date"
-                  required
+                  min={todayStr}
+                  max={maxExpStr}
+                  disabled={isSubmitting}
                   value={form.exp}
-                  onChange={(e) => setForm({ ...form, exp: e.target.value })}
-                  className="w-full text-xs font-medium text-slate-800 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                  onChange={(e) => updateField("exp", e.target.value)}
+                  className="w-full text-xs font-medium text-slate-800 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
                 />
               </div>
             </div>
@@ -144,26 +232,30 @@ export default function TambahStokModal({
               <input
                 id="catatan-stok-masuk"
                 type="text"
+                maxLength={255}
+                disabled={isSubmitting}
                 value={form.note}
-                onChange={(e) => setForm({ ...form, note: e.target.value })}
+                onChange={(e) => updateField("note", e.target.value)}
                 placeholder="Contoh: Produksi pagi / kiriman supplier"
-                className="w-full text-xs text-slate-700 placeholder-slate-400 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                className="w-full text-xs text-slate-700 placeholder-slate-400 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
               />
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-4">
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={onClose}
-                className="px-5 py-2 text-xs font-semibold text-slate-700 bg-white border border-border-main rounded-lg hover:bg-surface-card transition cursor-pointer"
+                className="px-5 py-2 text-xs font-semibold text-slate-700 bg-white border border-border-main rounded-lg hover:bg-surface-card transition cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 text-xs font-bold text-white bg-brand-primary hover:bg-brand-primary-hover rounded-lg transition shadow-2xs cursor-pointer"
+                disabled={isSubmitting}
+                className="px-5 py-2 text-xs font-bold text-white bg-brand-primary hover:bg-brand-primary-hover rounded-lg transition shadow-2xs cursor-pointer disabled:opacity-50"
               >
-                Simpan Stok
+                {isSubmitting ? "Menyimpan..." : "Simpan Stok"}
               </button>
             </div>
           </form>

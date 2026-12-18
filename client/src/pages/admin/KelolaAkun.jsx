@@ -1,19 +1,12 @@
 import { useEffect, useState } from "react";
-import {
-  LuUserPlus,
-  LuShieldCheck,
-  LuUser,
-  LuPencil,
-  LuTrash2,
-  LuTriangleAlert,
-} from "react-icons/lu";
+import { LuUserPlus, LuShieldCheck, LuUser, LuPencil } from "react-icons/lu";
 import AkunModal from "../../components/Admin/AkunModal";
 import TombolInput from "../../components/Admin/TombolInput";
 import HeaderHalaman from "../../components/HeaderHalaman";
 import Tabel, { Td } from "../../components/Tabel";
 import FilterSearch from "../../components/FilterSearch";
 import { useToast } from "../../hooks/useToast";
-import { ApiError, apiRequest } from "../../services/api";
+import { authApi, userApi } from "../../services/api";
 
 const ACCOUNTS_KEY = "capcinku.accounts.v1";
 
@@ -75,9 +68,6 @@ export default function KelolaAkun({ currentUser }) {
     mode: "add",
     data: null,
   });
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [deleteError, setDeleteError] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -86,7 +76,7 @@ export default function KelolaAkun({ currentUser }) {
       setIsLoading(true);
       setLoadError("");
       try {
-        const res = await apiRequest("/api/users");
+        const res = await userApi.getUsers();
         const rawList = Array.isArray(res)
           ? res
           : res?.users || res?.data || [];
@@ -98,13 +88,7 @@ export default function KelolaAkun({ currentUser }) {
         }
       } catch (error) {
         if (!active) return;
-        if (error instanceof ApiError && error.status === 404) {
-          const fallback = readCachedAccounts(currentUser);
-          setAccounts(fallback);
-          writeCachedAccounts(fallback);
-        } else {
-          setLoadError(error?.message || "Gagal memuat daftar akun.");
-        }
+        setLoadError(error?.message || "Gagal memuat daftar akun.");
       } finally {
         if (active) setIsLoading(false);
       }
@@ -143,45 +127,28 @@ export default function KelolaAkun({ currentUser }) {
   const handleSaveAccount = async (formData) => {
     const cleanName = formData.username.trim();
     const cleanEmail = formData.email.trim();
+    const apiRole = formData.role === "admin" ? "admin" : "employee";
+    const isActive = formData.status === "Aktif";
 
     if (modalState.mode === "add") {
       try {
-        let res;
-        try {
-          res = await apiRequest("/api/users", {
-            method: "POST",
-            body: {
-              name: cleanName,
-              email: cleanEmail,
-              role: formData.role === "admin" ? "admin" : "employee",
-              isActive: formData.status === "Aktif",
-              password: formData.password,
-            },
-          });
-        } catch (err) {
-          if (err instanceof ApiError && err.status === 404) {
-            res = await apiRequest("/api/auth/register", {
-              method: "POST",
-              body: {
-                name: cleanName,
-                email: cleanEmail,
-                password: formData.password,
-              },
-            });
-          } else {
-            throw err;
-          }
-        }
+        const res = await userApi.createUser({
+          name: cleanName,
+          email: cleanEmail,
+          role: apiRole,
+          isActive,
+          password: formData.password,
+        });
 
         const created = normalizeAccount({
           ...(res?.user || res?.data || {}),
-          id: (res?.user || res?.data)?.id ?? Date.now(),
           name: (res?.user || res?.data)?.name || cleanName,
           email: (res?.user || res?.data)?.email || cleanEmail,
-          role:
-            (res?.user || res?.data)?.role ||
-            (formData.role === "admin" ? "admin" : "employee"),
-          status: formData.status,
+          role: (res?.user || res?.data)?.role || apiRole,
+          isActive:
+            typeof (res?.user || res?.data)?.isActive === "boolean"
+              ? (res?.user || res?.data).isActive
+              : isActive,
         });
 
         const updated = [...accounts, created];
@@ -214,41 +181,32 @@ export default function KelolaAkun({ currentUser }) {
       }
 
       try {
+        const res = await userApi.updateUser(targetId, {
+          name: cleanName,
+          email: cleanEmail,
+          role: apiRole,
+          isActive,
+          ...(formData.password ? { password: formData.password } : {}),
+        });
+
         if (formData.password && formData.role === "karyawan") {
-          await apiRequest("/api/auth/change-password", {
-            method: "PUT",
-            body: {
-              userId: targetId,
-              newPassword: formData.password,
-            },
+          await authApi.changePassword({
+            userId: targetId,
+            newPassword: formData.password,
           });
         }
 
-        let updatedList = optimistic;
-        try {
-          const res = await apiRequest(`/api/users/${targetId}`, {
-            method: "PATCH",
-            body: {
-              name: cleanName,
-              email: cleanEmail,
-              role: formData.role === "admin" ? "admin" : "employee",
-              isActive: formData.status === "Aktif",
-              ...(formData.password ? { password: formData.password } : {}),
-            },
-          });
-          if (res?.user || res?.data) {
-            const saved = normalizeAccount(res.user || res.data);
-            updatedList = accounts.map((acc) =>
+        const savedRaw = res?.user || res?.data;
+        const updatedList = savedRaw
+          ? accounts.map((acc) =>
               acc.id === targetId
-                ? { ...saved, username: saved.username || cleanName }
+                ? {
+                    ...normalizeAccount(savedRaw),
+                    username: normalizeAccount(savedRaw).username || cleanName,
+                  }
                 : acc,
-            );
-          }
-        } catch (err) {
-          if (!(err instanceof ApiError && err.status === 404)) {
-            throw err;
-          }
-        }
+            )
+          : optimistic;
 
         setAccounts(updatedList);
         writeCachedAccounts(updatedList);
@@ -261,45 +219,6 @@ export default function KelolaAkun({ currentUser }) {
     }
 
     return "";
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget || isDeleting) return;
-
-    if (currentUser?.id && deleteTarget.id === currentUser.id) {
-      setDeleteError("Tidak dapat menghapus akun yang sedang digunakan login.");
-      return;
-    }
-
-    const updatedAccounts = accounts.filter(
-      (acc) => acc.id !== deleteTarget.id,
-    );
-    if (!hasActiveAdmin(updatedAccounts)) {
-      setDeleteError("Minimal harus ada 1 akun Admin aktif.");
-      showToast("Minimal harus ada 1 akun Admin aktif.", "error");
-      return;
-    }
-
-    setIsDeleting(true);
-    try {
-      await apiRequest(`/api/users/${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-
-      setAccounts(updatedAccounts);
-      writeCachedAccounts(updatedAccounts);
-      setDeleteTarget(null);
-      setDeleteError("");
-      showToast("Akun berhasil dihapus.");
-    } catch (error) {
-      setDeleteError(
-        error instanceof ApiError && error.status === 404
-          ? "Endpoint hapus akun belum tersedia di server."
-          : error?.message || "Gagal menghapus akun.",
-      );
-    } finally {
-      setIsDeleting(false);
-    }
   };
 
   const renderRoleBadge = (isAdmin) => (
@@ -331,49 +250,17 @@ export default function KelolaAkun({ currentUser }) {
     </span>
   );
 
-  const renderActionButtons = (acc) => {
-    const isSelf = currentUser?.id && acc.id === currentUser.id;
-    const cannotDeleteAdmin =
-      acc.role === "admin" && acc.status === "Aktif" && activeAdminCount <= 1;
-    const disableDelete = isSelf || cannotDeleteAdmin;
-
-    return (
-      <div className="inline-flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setModalState({ open: true, mode: "edit", data: acc })}
-          title="Edit akun, username, email, atau reset sandi"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-badge-tunai-bg hover:bg-brand-mint-hover text-brand-primary transition cursor-pointer"
-        >
-          <LuPencil className="w-3.5 h-3.5 shrink-0" />
-          <span>Edit</span>
-        </button>
-        <button
-          type="button"
-          disabled={disableDelete}
-          onClick={() => {
-            setDeleteError("");
-            setDeleteTarget(acc);
-          }}
-          title={
-            isSelf
-              ? "Akun yang sedang login tidak dapat dihapus"
-              : cannotDeleteAdmin
-                ? "Tidak dapat dihapus: minimal harus ada 1 akun admin"
-                : "Hapus akun"
-          }
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-            disableDelete
-              ? "bg-slate-100 text-slate-400 cursor-not-allowed"
-              : "bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer"
-          }`}
-        >
-          <LuTrash2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Hapus</span>
-        </button>
-      </div>
-    );
-  };
+  const renderActionButtons = (acc) => (
+    <button
+      type="button"
+      onClick={() => setModalState({ open: true, mode: "edit", data: acc })}
+      title="Edit akun, username, email, status, atau reset sandi"
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-badge-tunai-bg hover:bg-brand-mint-hover text-brand-primary transition cursor-pointer"
+    >
+      <LuPencil className="w-3.5 h-3.5 shrink-0" />
+      <span>Edit</span>
+    </button>
+  );
 
   return (
     <section className="space-y-6">
@@ -465,68 +352,10 @@ export default function KelolaAkun({ currentUser }) {
         initialData={modalState.data}
         existingAccounts={accounts}
         activeAdminCount={activeAdminCount}
+        currentUserId={currentUser?.id}
         onClose={() => setModalState({ open: false, mode: "add", data: null })}
         onSave={handleSaveAccount}
       />
-
-      {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
-          onClick={() => !isDeleting && setDeleteTarget(null)}
-        >
-          <div
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 sm:p-6 border border-border-main space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
-                <LuTriangleAlert className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Hapus Akun?
-                </h3>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Akun{" "}
-                  <strong>{deleteTarget.username || deleteTarget.email}</strong>{" "}
-                  ({deleteTarget.email}) akan dihapus permanen dan tidak bisa
-                  digunakan untuk login lagi.
-                </p>
-                {deleteError && (
-                  <p
-                    role="alert"
-                    className="mt-2 text-xs font-semibold text-badge-warning-text"
-                  >
-                    {deleteError}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={() => {
-                  setDeleteTarget(null);
-                  setDeleteError("");
-                }}
-                className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-border-main rounded-xl hover:bg-surface-card transition cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={isDeleting}
-                onClick={handleConfirmDelete}
-                className="w-full sm:w-auto px-4 py-2.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition cursor-pointer disabled:opacity-50"
-              >
-                {isDeleting ? "Menghapus..." : "Ya, Hapus Akun"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

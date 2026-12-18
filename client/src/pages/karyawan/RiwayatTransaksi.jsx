@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef, useCallback } from "react";
 import HeaderHalaman from "../../components/HeaderHalaman";
 import FilterSearch from "../../components/FilterSearch";
 import Tabel, { Td } from "../../components/Tabel";
@@ -10,38 +10,123 @@ import { transactionApi } from "../../services/api";
 
 const SHIFT_TRX_KEY = "capcinku.shift-transactions.v1";
 const SHIFT_RECAP_KEY = "capcinku.shift-recap.v1";
+const AUTO_REFRESH_INTERVAL_MS = 20_000;
 
-function getLocalTodayStr() {
-  const now = new Date();
+const SIZE_LABELS = {
+  SMALL: "Kecil",
+  MEDIUM: "Sedang",
+  LARGE: "Besar",
+};
+
+function formatSizeLabel(size) {
+  if (!size || size === "-") return "";
+  return SIZE_LABELS[String(size).trim().toUpperCase()] || size;
+}
+
+function getLocalDateStr(date = new Date()) {
   return [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, "0"),
-    String(now.getDate()).padStart(2, "0"),
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
 
-function readTodayTransactions() {
+function toLocalDateKey(rawDate) {
+  if (!rawDate) return "";
+  if (typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    return rawDate;
+  }
+  const parsed = new Date(rawDate);
+  return Number.isNaN(parsed.getTime()) ? "" : getLocalDateStr(parsed);
+}
+
+function formatLocalTime(rawDate) {
+  if (!rawDate) return "-";
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) return "-";
+  return parsed.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+function readAllStoredTransactions() {
   try {
-    const todayStr = getLocalTodayStr();
     const raw = localStorage.getItem(SHIFT_TRX_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed)
-      ? parsed.filter((trx) => trx.date === todayStr)
-      : [];
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
+function readTodayTransactions() {
+  const todayStr = getLocalDateStr();
+  return readAllStoredTransactions().filter(
+    (trx) => toLocalDateKey(trx.date ?? trx.createdAt) === todayStr,
+  );
+}
+
 function readTodayRecap() {
   try {
-    const todayStr = getLocalTodayStr();
+    const todayStr = getLocalDateStr();
     const raw = localStorage.getItem(SHIFT_RECAP_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    return parsed?.date === todayStr ? parsed : null;
+    if (!parsed) return null;
+    const list = Array.isArray(parsed) ? parsed : [parsed];
+    const match = list.find(
+      (item) => toLocalDateKey(item?.date ?? item?.createdAt) === todayStr,
+    );
+    if (!match) return null;
+    return {
+      date: todayStr,
+      transactionId: match.transactionId ?? match.id ?? null,
+      actualCash: String(match.actualCash ?? match.actualMoneyInCash ?? ""),
+      note: match.note ?? match.notes ?? "",
+    };
   } catch {
     return null;
   }
+}
+
+function normalizeServerTransaction(trx, localMap) {
+  const localMatch = localMap.get(trx.id);
+  const rawDate = trx.date ?? trx.transactionDate ?? trx.createdAt;
+  const rawMethod = String(
+    trx.paymentMethod ?? trx.method ?? localMatch?.method ?? "CASH",
+  ).toUpperCase();
+  const rawItems = trx.items ?? trx.transactionItems ?? [];
+  const builtSummary = Array.isArray(rawItems)
+    ? rawItems
+        .map((item) => {
+          const qty = Number(item.quantity ?? item.qty) || 1;
+          const name =
+            item.productName ?? item.product?.name ?? item.name ?? "Menu";
+          const sizeText = formatSizeLabel(item.size ?? item.product?.size);
+          return `${qty}x ${name}${sizeText ? ` (${sizeText})` : ""}`;
+        })
+        .join(", ")
+    : "";
+
+  return {
+    id: trx.id,
+    date: toLocalDateKey(rawDate) || getLocalDateStr(),
+    time: trx.time ?? localMatch?.time ?? formatLocalTime(rawDate),
+    itemsSummary:
+      trx.itemsSummary ?? localMatch?.itemsSummary ?? builtSummary ?? "-",
+    totalGram:
+      Number(
+        trx.totalCincauUsed ??
+          trx.totalGram ??
+          trx.cincauGram ??
+          localMatch?.totalGram,
+      ) || 0,
+    method: rawMethod === "QRIS" || rawMethod === "CASHLESS" ? "QRIS" : "TUNAI",
+    total:
+      Number(trx.totalPrice ?? trx.total ?? trx.totalAmount ?? trx.amount) || 0,
+    recapped: Boolean(trx.recapped || trx.recap || localMatch?.recapped),
+  };
 }
 
 const formatRupiah = (amount) =>
@@ -78,18 +163,143 @@ export default function RiwayatTransaksi({ currentUser }) {
     () => readTodayRecap()?.note ?? "",
   );
 
-  useEffect(() => {
-    const handleStorage = (e) => {
-      if (e.key === SHIFT_TRX_KEY || e.key === null) {
-        setTransactions(readTodayTransactions());
+  const submitLock = useRef(false);
+  const isFetchingRef = useRef(false);
+  const lastTrxSnapshotRef = useRef(JSON.stringify(readTodayTransactions()));
+  const lastRecapSnapshotRef = useRef(JSON.stringify(readTodayRecap()));
+
+  const syncFromServer = useCallback(async () => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+
+    try {
+      const todayStr = getLocalDateStr();
+      const [trxRes, recapRes] = await Promise.all([
+        transactionApi.getTransactions().catch(() => null),
+        transactionApi.getRecaps().catch(() => null),
+      ]);
+
+      const serverTransactions =
+        trxRes?.transactions ??
+        trxRes?.data ??
+        (Array.isArray(trxRes) ? trxRes : null);
+
+      if (Array.isArray(serverTransactions)) {
+        const storedAll = readAllStoredTransactions();
+        const localMap = new Map(storedAll.map((item) => [item.id, item]));
+        const normalizedToday = serverTransactions
+          .map((trx) => normalizeServerTransaction(trx, localMap))
+          .filter((trx) => trx.date === todayStr);
+
+        const nextTrxSnapshot = JSON.stringify(normalizedToday);
+        if (nextTrxSnapshot !== lastTrxSnapshotRef.current) {
+          lastTrxSnapshotRef.current = nextTrxSnapshot;
+          const otherDays = storedAll.filter(
+            (trx) => toLocalDateKey(trx.date ?? trx.createdAt) !== todayStr,
+          );
+          localStorage.setItem(
+            SHIFT_TRX_KEY,
+            JSON.stringify([...normalizedToday, ...otherDays]),
+          );
+          setTransactions(normalizedToday);
+        }
       }
-      if (e.key === SHIFT_RECAP_KEY || e.key === null) {
-        setSavedRecap(readTodayRecap());
+
+      const serverRecaps =
+        recapRes?.recaps ??
+        recapRes?.data ??
+        (Array.isArray(recapRes) ? recapRes : null);
+
+      if (Array.isArray(serverRecaps)) {
+        const todayServerRecap = serverRecaps.find(
+          (item) =>
+            toLocalDateKey(item?.date ?? item?.recapDate ?? item?.createdAt) ===
+            todayStr,
+        );
+
+        if (todayServerRecap) {
+          const normalizedRecap = {
+            date: todayStr,
+            transactionId:
+              todayServerRecap.transactionId ?? todayServerRecap.id ?? null,
+            actualCash: String(
+              todayServerRecap.actualMoneyInCash ??
+                todayServerRecap.actualCash ??
+                "",
+            ),
+            note: todayServerRecap.note ?? todayServerRecap.notes ?? "",
+          };
+          const nextRecapSnapshot = JSON.stringify(normalizedRecap);
+          if (nextRecapSnapshot !== lastRecapSnapshotRef.current) {
+            lastRecapSnapshotRef.current = nextRecapSnapshot;
+            localStorage.setItem(
+              SHIFT_RECAP_KEY,
+              JSON.stringify(normalizedRecap),
+            );
+            setSavedRecap(normalizedRecap);
+            setActualCash((prev) =>
+              prev === "" ? normalizedRecap.actualCash : prev,
+            );
+            setShiftNote((prev) => (prev === "" ? normalizedRecap.note : prev));
+          }
+        }
+      }
+    } finally {
+      isFetchingRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    syncFromServer();
+  }, [syncFromServer]);
+
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        syncFromServer();
       }
     };
+
+    const handleStorage = (e) => {
+      if (e.key === SHIFT_TRX_KEY || e.key === null) {
+        const nextTrx = readTodayTransactions();
+        const nextSnap = JSON.stringify(nextTrx);
+        if (nextSnap !== lastTrxSnapshotRef.current) {
+          lastTrxSnapshotRef.current = nextSnap;
+          setTransactions(nextTrx);
+        }
+      }
+      if (e.key === SHIFT_RECAP_KEY || e.key === null) {
+        const nextRecap = readTodayRecap();
+        const nextSnap = JSON.stringify(nextRecap);
+        if (nextSnap !== lastRecapSnapshotRef.current) {
+          lastRecapSnapshotRef.current = nextSnap;
+          setSavedRecap(nextRecap);
+          if (nextRecap) {
+            setActualCash(nextRecap.actualCash);
+            setShiftNote(nextRecap.note);
+          }
+        }
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        syncFromServer();
+      }
+    }, AUTO_REFRESH_INTERVAL_MS);
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, []);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [syncFromServer]);
 
   const summary = useMemo(() => {
     let omzet = 0;
@@ -142,7 +352,7 @@ export default function RiwayatTransaksi({ currentUser }) {
 
   const handleSaveRecap = async (e) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (submitLock.current || isSubmitting) return;
 
     if (!unrecappedTrx) {
       showToast(
@@ -157,6 +367,7 @@ export default function RiwayatTransaksi({ currentUser }) {
     const cashActualNum = Number(actualCash) || 0;
     const trimmedNote = shiftNote.trim();
 
+    submitLock.current = true;
     setIsSubmitting(true);
     try {
       await transactionApi.createRecap(unrecappedTrx.id, {
@@ -169,25 +380,36 @@ export default function RiwayatTransaksi({ currentUser }) {
         ...(trimmedNote ? { note: trimmedNote } : {}),
       });
 
-      const updatedTrx = transactions.map((trx) =>
+      const todayStr = getLocalDateStr();
+      const updatedToday = transactions.map((trx) =>
         trx.id === unrecappedTrx.id ? { ...trx, recapped: true } : trx,
       );
-      localStorage.setItem(SHIFT_TRX_KEY, JSON.stringify(updatedTrx));
-      setTransactions(updatedTrx);
+      const otherDays = readAllStoredTransactions().filter(
+        (trx) => toLocalDateKey(trx.date ?? trx.createdAt) !== todayStr,
+      );
+      localStorage.setItem(
+        SHIFT_TRX_KEY,
+        JSON.stringify([...updatedToday, ...otherDays]),
+      );
+      lastTrxSnapshotRef.current = JSON.stringify(updatedToday);
+      setTransactions(updatedToday);
 
       const recapRecord = {
-        date: getLocalTodayStr(),
+        date: todayStr,
         transactionId: unrecappedTrx.id,
         actualCash: String(cashActualNum),
         note: trimmedNote,
       };
       localStorage.setItem(SHIFT_RECAP_KEY, JSON.stringify(recapRecord));
+      lastRecapSnapshotRef.current = JSON.stringify(recapRecord);
       setSavedRecap(recapRecord);
 
       showToast("Rekap tutup kasir berhasil dikirim ke server.");
+      syncFromServer();
     } catch (error) {
       showToast(error?.message || "Gagal menyimpan rekap ke server.", "error");
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };
@@ -432,7 +654,9 @@ export default function RiwayatTransaksi({ currentUser }) {
                       id="kas-aktual-input"
                       type="text"
                       inputMode="numeric"
+                      autoComplete="off"
                       required
+                      disabled={isSubmitting}
                       placeholder="0"
                       value={
                         actualCash !== ""
@@ -445,14 +669,15 @@ export default function RiwayatTransaksi({ currentUser }) {
                         const digits = e.target.value.replace(/\D/g, "");
                         setActualCash(digits);
                       }}
-                      className="w-full pl-9 pr-3.5 py-2.5 text-right text-sm font-extrabold text-slate-900 bg-white border border-border-main rounded-xl focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                      className="w-full pl-9 pr-3.5 py-2.5 text-right text-sm font-extrabold text-slate-900 bg-white border border-border-main rounded-xl focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
                     />
                   </div>
 
                   <button
                     type="button"
+                    disabled={isSubmitting}
                     onClick={() => setActualCash(String(summary.tunai))}
-                    className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-brand-mint hover:bg-brand-mint-hover text-brand-primary transition shrink-0 cursor-pointer"
+                    className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-brand-mint hover:bg-brand-mint-hover text-brand-primary transition shrink-0 cursor-pointer disabled:opacity-50"
                   >
                     Sesuai Sistem
                   </button>
@@ -475,10 +700,12 @@ export default function RiwayatTransaksi({ currentUser }) {
               <input
                 id="catatan-shift-input"
                 type="text"
+                autoComplete="off"
+                disabled={isSubmitting}
                 value={shiftNote}
                 onChange={(e) => setShiftNote(e.target.value)}
                 placeholder="Contoh: Uang receh kembalian aman, tidak ada selisih."
-                className="w-full py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 bg-white border border-border-main rounded-xl focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary"
+                className="w-full py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 bg-white border border-border-main rounded-xl focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
               />
             </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import {
   LuTriangleAlert,
   LuWallet,
@@ -14,13 +14,14 @@ import KartuStatistik, {
 } from "../../components/KartuStatistik";
 import Tabel, { Td } from "../../components/Tabel";
 import FilterSearch from "../../components/FilterSearch";
-import * as api from "../../services/api";
-
-const { inventoryApi } = api;
+import { inventoryApi, transactionApi } from "../../services/api";
 
 const SHIFT_TRX_KEY = "capcinku.shift-transactions.v1";
 const SHIFT_RECAP_KEY = "capcinku.shift-recap.v1";
 const FORECAST_KEY = "capcinku.forecast.v1";
+const STOK_CACHE_KEY = "capcinku.stok-inventory-cache.v1";
+const RINGKASAN_CACHE_KEY = "capcinku.ringkasan-cache.v1";
+const AUTO_REFRESH_INTERVAL_MS = 20_000;
 
 function getLocalDateStr(date = new Date()) {
   return [
@@ -60,9 +61,10 @@ function summarizeTransactions(transactions, targetDateStr) {
     );
     if (trxDate !== targetDateStr) continue;
 
-    const total = Number(trx.total ?? trx.totalAmount ?? trx.amount) || 0;
+    const total =
+      Number(trx.totalPrice ?? trx.total ?? trx.totalAmount ?? trx.amount) || 0;
     const method = String(
-      trx.method ?? trx.paymentMethod ?? "CASH",
+      trx.paymentMethod ?? trx.method ?? "CASH",
     ).toUpperCase();
 
     if (method === "QRIS" || method === "CASHLESS") {
@@ -113,6 +115,29 @@ function readTargetSoldGram() {
   }
 }
 
+function readLocalRekapItems() {
+  try {
+    const raw = localStorage.getItem(SHIFT_RECAP_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed) return [];
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } catch {
+    return [];
+  }
+}
+
+function readRingkasanCache() {
+  try {
+    const raw = localStorage.getItem(RINGKASAN_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.date !== getLocalDateStr()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 function formatTanggalRekap(rawDate) {
   const dateKey = toLocalDateKey(rawDate);
   if (!dateKey) return "-";
@@ -131,21 +156,10 @@ function normalizeRekapItems(items, fallbackSummary) {
       recap.date ?? recap.recapDate ?? recap.createdAt,
     ),
     kasSistem: Number(recap.recordedCashPayment ?? fallbackSummary?.cash) || 0,
-    kasFisik: Number(recap.actualCash) || 0,
+    kasFisik: Number(recap.actualMoneyInCash ?? recap.actualCash) || 0,
     qris: Number(recap.recordedCashlessPayment ?? fallbackSummary?.qris) || 0,
     catatan: recap.note ?? recap.notes ?? "",
   }));
-}
-
-function readLocalRekapItems() {
-  try {
-    const raw = localStorage.getItem(SHIFT_RECAP_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (!parsed) return [];
-    return Array.isArray(parsed) ? parsed : [parsed];
-  } catch {
-    return [];
-  }
 }
 
 const formatRupiah = (amount) =>
@@ -228,57 +242,74 @@ function KartuPembayaran({
 }
 
 export default function Ringkasan() {
-  const [totalActiveGram, setTotalActiveGram] = useState(0);
-  const [yesterdayStockGram, setYesterdayStockGram] = useState(0);
-  const [totalSoldGram, setTotalSoldGram] = useState(0);
-  const [omzetGrowthPercent, setOmzetGrowthPercent] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const initialCache = useMemo(() => readRingkasanCache(), []);
+
+  const [totalActiveGram, setTotalActiveGram] = useState(
+    () => initialCache?.totalActiveGram ?? 0,
+  );
+  const [yesterdayStockGram, setYesterdayStockGram] = useState(
+    () => initialCache?.yesterdayStockGram ?? 0,
+  );
+  const [totalSoldGram, setTotalSoldGram] = useState(
+    () => initialCache?.totalSoldGram ?? 0,
+  );
+  const [omzetGrowthPercent, setOmzetGrowthPercent] = useState(
+    () => initialCache?.omzetGrowthPercent ?? null,
+  );
+  const [isLoading, setIsLoading] = useState(() => !initialCache);
   const [loadError, setLoadError] = useState("");
 
-  const [paymentSummary, setPaymentSummary] = useState(readPaymentSummary);
-  const [rawRecaps, setRawRecaps] = useState(readLocalRekapItems);
-  const [targetSoldGram, setTargetSoldGram] = useState(readTargetSoldGram);
+  const [paymentSummary, setPaymentSummary] = useState(
+    () => initialCache?.paymentSummary ?? readPaymentSummary(),
+  );
+  const [rawRecaps, setRawRecaps] = useState(
+    () => initialCache?.rawRecaps ?? readLocalRekapItems(),
+  );
+  const [targetSoldGram, setTargetSoldGram] = useState(
+    () => initialCache?.targetSoldGram ?? readTargetSoldGram(),
+  );
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
 
-  useEffect(() => {
-    const handleStorage = (e) => {
-      if (e.key === SHIFT_TRX_KEY || e.key === null) {
-        setPaymentSummary(readPaymentSummary());
-      }
-      if (e.key === SHIFT_RECAP_KEY || e.key === null) {
-        setRawRecaps(readLocalRekapItems());
-      }
-      if (e.key === FORECAST_KEY || e.key === null) {
-        setTargetSoldGram(readTargetSoldGram());
-      }
-    };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+  const lastSnapshotRef = useRef(
+    initialCache ? JSON.stringify(initialCache) : "",
+  );
+  const isFetchingRef = useRef(false);
+
+  const applySnapshot = useCallback((data) => {
+    setTotalActiveGram(data.totalActiveGram ?? 0);
+    setYesterdayStockGram(data.yesterdayStockGram ?? 0);
+    setTotalSoldGram(data.totalSoldGram ?? 0);
+    setOmzetGrowthPercent(data.omzetGrowthPercent ?? null);
+    if (data.paymentSummary) setPaymentSummary(data.paymentSummary);
+    if (Array.isArray(data.rawRecaps)) setRawRecaps(data.rawRecaps);
+    if (typeof data.targetSoldGram === "number") {
+      setTargetSoldGram(data.targetSoldGram);
+    }
   }, []);
 
-  useEffect(() => {
-    let active = true;
+  const fetchAndSyncSummary = useCallback(
+    async ({ silent = false } = {}) => {
+      if (isFetchingRef.current) return;
+      isFetchingRef.current = true;
 
-    async function loadSummary() {
-      setIsLoading(true);
-      setLoadError("");
+      if (!silent && !lastSnapshotRef.current) {
+        setIsLoading(true);
+      }
+
       try {
         const todayStr = getLocalDateStr();
         const yesterdayDate = new Date();
         yesterdayDate.setDate(yesterdayDate.getDate() - 1);
         const yesterdayStr = getLocalDateStr(yesterdayDate);
 
-        const [itemRes, expiryRes, trxRes, recapRes, forecastRes] =
-          await Promise.all([
-            inventoryApi.getItems(),
-            inventoryApi.getExpiryReport(),
-            api.transactionApi?.getTransactions?.().catch(() => null),
-            api.transactionApi?.getRecaps?.().catch(() => null),
-            api.forecastApi?.getTodayForecast?.().catch(() => null),
-          ]);
+        const [itemRes, expiryRes, trxRes, recapRes] = await Promise.all([
+          inventoryApi.getItems(),
+          inventoryApi.getExpiryReport(),
+          transactionApi.getTransactions().catch(() => null),
+          transactionApi.getRecaps().catch(() => null),
+        ]);
 
-        // 1. Proses Data Keuangan & Transaksi (Server -> fallback localStorage)
         const serverTransactions =
           trxRes?.transactions ??
           trxRes?.data ??
@@ -298,36 +329,19 @@ export default function Ringkasan() {
             ? Math.round(((todayTotal - yesterdayTotal) / yesterdayTotal) * 100)
             : null;
 
-        // 2. Proses Riwayat Rekap Tutup Kasir (Server -> fallback localStorage)
         const serverRecaps =
           recapRes?.recaps ??
           recapRes?.data ??
           (Array.isArray(recapRes) ? recapRes : null);
+        const nextRecaps = serverRecaps ?? readLocalRekapItems();
+        const nextTarget = readTargetSoldGram();
 
-        // 3. Proses Target Peramalan Harian (Server -> fallback localStorage)
-        const serverTarget =
-          Number(
-            forecastRes?.forecast?.demandGram ??
-              forecastRes?.prediction?.demandGram ??
-              forecastRes?.demandGram,
-          ) || 0;
-
-        if (active) {
-          setPaymentSummary(todayPay);
-          setOmzetGrowthPercent(omzetGrowth);
-          if (serverRecaps) setRawRecaps(serverRecaps);
-          if (serverTarget > 0) setTargetSoldGram(serverTarget);
-        }
-
-        // 4. Proses Stok & Penjualan Gram Cincau dari Server
-        const cincau = itemRes.inventoryItems.find((item) =>
+        const cincau = (itemRes?.inventoryItems || []).find((item) =>
           item.name.toLowerCase().includes("cincau"),
         );
 
         if (!cincau) {
-          if (active) {
-            setLoadError("Bahan inventaris Cincau belum tersedia di server.");
-          }
+          setLoadError("Bahan inventaris Cincau belum tersedia di server.");
           return;
         }
 
@@ -337,7 +351,7 @@ export default function Ringkasan() {
           limit: 200,
         });
 
-        const stockReport = expiryRes.items.find(
+        const stockReport = (expiryRes?.items || []).find(
           (item) => item.inventoryItemId === cincau.id,
         );
 
@@ -345,7 +359,7 @@ export default function Ringkasan() {
         let yesterdayGr = 0;
         for (const batch of stockReport?.batches || []) {
           const qty = Math.round(Number(batch.quantityRemaining) * multiplier);
-          const entryDate = getLocalDateStr(new Date(batch.receivedAt));
+          const entryDate = toLocalDateKey(batch.receivedAt);
           const expDate = batch.expiresAt ? batch.expiresAt.slice(0, 10) : "";
           const isValid =
             qty > 0 &&
@@ -354,39 +368,106 @@ export default function Ringkasan() {
 
           if (isValid) {
             activeGr += qty;
-            if (entryDate < todayStr) yesterdayGr += qty;
+            if (entryDate && entryDate < todayStr) yesterdayGr += qty;
           }
         }
 
         let soldToday = 0;
-        for (const mov of movementRes.movements) {
+        for (const mov of movementRes?.movements || []) {
           if (mov.type !== "SALE") continue;
-          const movDate = getLocalDateStr(new Date(mov.createdAt));
+          const movDate = toLocalDateKey(mov.createdAt);
           const qty = Math.round(Math.abs(Number(mov.quantity)) * multiplier);
           if (movDate === todayStr) soldToday += qty;
         }
 
-        if (active) {
-          setTotalActiveGram(activeGr);
-          setYesterdayStockGram(yesterdayGr);
-          setTotalSoldGram(soldToday);
+        const nextPayload = {
+          date: todayStr,
+          totalActiveGram: activeGr,
+          yesterdayStockGram: yesterdayGr,
+          totalSoldGram: soldToday,
+          omzetGrowthPercent: omzetGrowth,
+          paymentSummary: todayPay,
+          rawRecaps: nextRecaps,
+          targetSoldGram: nextTarget,
+        };
+        const nextSnapshot = JSON.stringify(nextPayload);
+
+        setLoadError("");
+        if (nextSnapshot !== lastSnapshotRef.current) {
+          lastSnapshotRef.current = nextSnapshot;
+          localStorage.setItem(RINGKASAN_CACHE_KEY, nextSnapshot);
+          applySnapshot(nextPayload);
         }
       } catch (error) {
-        if (active) {
+        if (!lastSnapshotRef.current) {
           setLoadError(
             error?.message || "Gagal memuat ringkasan stok dari server.",
           );
         }
       } finally {
-        if (active) setIsLoading(false);
+        isFetchingRef.current = false;
+        setIsLoading(false);
       }
-    }
+    },
+    [applySnapshot],
+  );
 
-    loadSummary();
-    return () => {
-      active = false;
+  useEffect(() => {
+    fetchAndSyncSummary({ silent: Boolean(lastSnapshotRef.current) });
+  }, [fetchAndSyncSummary]);
+
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        fetchAndSyncSummary({ silent: true });
+      }
     };
-  }, []);
+
+    const handleStorageSync = (e) => {
+      if (e.key === RINGKASAN_CACHE_KEY && e.newValue) {
+        const cached = readRingkasanCache();
+        if (cached && e.newValue !== lastSnapshotRef.current) {
+          lastSnapshotRef.current = e.newValue;
+          applySnapshot(cached);
+        }
+        return;
+      }
+
+      if (e.key === SHIFT_TRX_KEY || e.key === null) {
+        setPaymentSummary(readPaymentSummary());
+      }
+      if (e.key === SHIFT_RECAP_KEY || e.key === null) {
+        setRawRecaps(readLocalRekapItems());
+      }
+      if (e.key === FORECAST_KEY || e.key === null) {
+        setTargetSoldGram(readTargetSoldGram());
+      }
+      if (
+        [SHIFT_TRX_KEY, SHIFT_RECAP_KEY, FORECAST_KEY, STOK_CACHE_KEY].includes(
+          e.key,
+        )
+      ) {
+        fetchAndSyncSummary({ silent: true });
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchAndSyncSummary({ silent: true });
+      }
+    }, AUTO_REFRESH_INTERVAL_MS);
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener("storage", handleStorageSync);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("storage", handleStorageSync);
+    };
+  }, [fetchAndSyncSummary, applySnapshot]);
 
   const rekapUangList = useMemo(
     () => normalizeRekapItems(rawRecaps, paymentSummary),
@@ -457,7 +538,6 @@ export default function Ringkasan() {
         </p>
       )}
 
-      {/* Kartu Ringkasan */}
       <GridKartuStatistik cols={3}>
         <KartuStatistik
           title="Total Omzet"
@@ -523,7 +603,6 @@ export default function Ringkasan() {
         </KartuStatistik>
       </GridKartuStatistik>
 
-      {/* Komposisi Pembayaran */}
       <div className="bg-white p-4 sm:p-6 rounded-2xl border border-border-main shadow-2xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <div>
@@ -565,7 +644,6 @@ export default function Ringkasan() {
         </div>
       </div>
 
-      {/* Tabel Rekap Setoran & Keuangan Harian */}
       <div className="bg-white p-4 sm:p-6 rounded-2xl border border-border-main shadow-2xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border-main">
           <div>
@@ -605,7 +683,7 @@ export default function Ringkasan() {
           emptyMessage="Belum ada data rekap tutup kasir."
           mobileCard={(item) => {
             const diff = item.kasFisik - item.kasSistem;
-            const totalOmzet = item.kasSistem + item.qris;
+            const rowOmzet = item.kasSistem + item.qris;
             return {
               topLeft: {
                 label: "Tanggal",
@@ -617,7 +695,7 @@ export default function Ringkasan() {
               },
               bottomLeft: {
                 label: "Total Omzet",
-                value: formatRupiah(totalOmzet),
+                value: formatRupiah(rowOmzet),
                 valueClass: "text-brand-primary",
               },
               details: [
@@ -632,7 +710,7 @@ export default function Ringkasan() {
           }}
           renderRow={(item) => {
             const diff = item.kasFisik - item.kasSistem;
-            const totalOmzet = item.kasSistem + item.qris;
+            const rowOmzet = item.kasSistem + item.qris;
             return (
               <tr key={item.id}>
                 <Td className="font-semibold text-slate-900 text-xs whitespace-nowrap">
@@ -651,7 +729,7 @@ export default function Ringkasan() {
                   {formatRupiah(item.qris)}
                 </Td>
                 <Td className="font-extrabold text-brand-primary text-xs whitespace-nowrap">
-                  {formatRupiah(totalOmzet)}
+                  {formatRupiah(rowOmzet)}
                 </Td>
                 <Td className="text-slate-500 text-xs max-w-xs truncate">
                   {item.catatan || "-"}

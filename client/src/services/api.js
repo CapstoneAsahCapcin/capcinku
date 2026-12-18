@@ -1,8 +1,9 @@
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || "http://localhost:3000"
-).replace(/\/$/, "");
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "")
+  .replace(/\/$/, "")
+  .replace(/\/api$/, "");
 
 let accessToken = null;
+let refreshPromise = null;
 
 export class ApiError extends Error {
   constructor(message, status, errors = []) {
@@ -118,16 +119,39 @@ export const authApi = {
     });
   },
 
-  async refresh() {
-    const session = await apiRequest("/api/auth/refresh", {
+  async registerAdmin(body) {
+    const session = await apiRequest("/api/auth/register-admin", {
       method: "POST",
       auth: false,
+      body,
     });
     return saveSession(session);
   },
 
+  async refresh() {
+    if (!refreshPromise) {
+      refreshPromise = apiRequest("/api/auth/refresh", {
+        method: "POST",
+        auth: false,
+      })
+        .then((session) => saveSession(session))
+        .finally(() => {
+          refreshPromise = null;
+        });
+    }
+    return refreshPromise;
+  },
+
   async me() {
     const data = await apiRequest("/api/auth/me");
+    return normalizeUser(data.user);
+  },
+
+  async updateProfile(body) {
+    const data = await apiRequest("/api/auth/me", {
+      method: "PATCH",
+      body,
+    });
     return normalizeUser(data.user);
   },
 
@@ -144,6 +168,22 @@ export const authApi = {
     } finally {
       setAccessToken(null);
     }
+  },
+};
+
+export const userApi = {
+  getUsers(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    return apiRequest(`/api/users${qs ? `?${qs}` : ""}`);
+  },
+  createUser(body) {
+    return apiRequest("/api/users", { method: "POST", body });
+  },
+  updateUser(userId, body) {
+    return apiRequest(`/api/users/${userId}`, { method: "PATCH", body });
+  },
+  deleteUser(userId) {
+    return apiRequest(`/api/users/${userId}`, { method: "DELETE" });
   },
 };
 
@@ -191,11 +231,32 @@ export const inventoryApi = {
     const qs = new URLSearchParams(params).toString();
     return apiRequest(`/api/inventory/movements${qs ? `?${qs}` : ""}`);
   },
+  getWaste() {
+    return apiRequest("/api/inventory/waste");
+  },
+  restoreWaste(movementId, body = {}) {
+    return apiRequest(`/api/inventory/waste/${movementId}/restore`, {
+      method: "POST",
+      body,
+    });
+  },
+  purgeExpiredWaste() {
+    return apiRequest("/api/inventory/waste/expired", { method: "DELETE" });
+  },
 };
 
 export const transactionApi = {
+  getTransactions() {
+    return apiRequest("/api/transactions");
+  },
   create(body) {
     return apiRequest("/api/transactions", { method: "POST", body });
+  },
+  getRecaps() {
+    return apiRequest("/api/transactions/recaps");
+  },
+  getRecap(transactionId) {
+    return apiRequest(`/api/transactions/${transactionId}/recap`);
   },
   createRecap(transactionId, body) {
     return apiRequest(`/api/transactions/${transactionId}/recap`, {
