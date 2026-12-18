@@ -9,6 +9,7 @@ import {
   createInventoryItemSchema,
   createProductSchema,
   discardBatchSchema,
+  editBatchSchema,
   idParams,
   listMovementsSchema,
   listWasteSchema,
@@ -297,6 +298,45 @@ function createInventoryRouter(options = {}) {
     validate(listMovementsSchema, 'query'),
     controller.listMovements,
   )
+
+/**
+   * @openapi
+   * /api/inventory/batches/{id}:
+   *   patch:
+   *     summary: Mengedit stok per batch yang telah dimasukkan
+   *     tags: [Inventaris]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema: { type: integer, minimum: 1 }
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/EditBatchRequestDTO'
+   *     responses:
+   *       200:
+   *         description: Stok batch berhasil diubah
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/EditBatchResponseDTO'
+   *       404: { description: Batch tidak ditemukan }
+   *       409: { description: Jumlah melebihi stok batch }
+   *       422: { description: Validasi input gagal }
+   */
+  router.patch(
+    '/batches/:id',
+    ...protect,
+    validate(idParams('id'), 'params'),
+    validate(editBatchSchema),
+    controller.editBatch,
+  )
+
   /**
    * @openapi
    * /api/inventory/batches/{batchId}/waste:

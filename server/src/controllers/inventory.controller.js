@@ -64,6 +64,12 @@ function createInventoryController(inventoryService) {
       return res.status(201).json({ movement })
     },
 
+    editBatch: async (req, res) => {
+      await inventoryService.editBatch(req.params.id, req.body);
+      return res.status(200)
+        .json({ success: true })
+    },
+
     listWaste: async (req, res) => {
       const waste = await inventoryService.listWaste(req.query)
       return res.status(200).json({ waste })

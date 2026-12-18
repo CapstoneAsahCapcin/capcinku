@@ -80,6 +80,12 @@ const listMovementsSchema = Joi.object({
   limit: Joi.number().integer().min(1).max(200).default(50),
 })
 
+const editBatchSchema = Joi.object({
+  quantityRemaining: Joi.number().integer().positive().min(1),
+  expiresAt: Joi.date(),
+  notes: Joi.string().trim().max(500).allow(null),
+})
+
 const discardBatchSchema = Joi.object({
   quantity: Joi.number().positive().max(9999999999.999).precision(3).required(),
   notes: Joi.string().trim().max(500).allow(null),
@@ -103,6 +109,7 @@ export {
   listMovementsSchema,
   listWasteSchema,
   restockSchema,
+  editBatchSchema,
   restoreWasteSchema,
   updateInventoryItemSchema,
   updateProductSchema,
