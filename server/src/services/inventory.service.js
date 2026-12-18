@@ -245,6 +245,91 @@ function createInventoryService({ getDb }) {
       )
     },
 
+
+    async editBatch({ inventoryBatchId, newBatch, userId }) {
+      const db = await getDb()
+
+      return db.transaction(async (tx) => {
+        const batchRef = await tx.orm.public.InventoryBatch
+          .where({ id: inventoryBatchId })
+          .first()
+        if (!batchRef) throw new AppError('No batch found', 404)
+
+        const item = await tx.orm.public.InventoryItem
+          .where({ id: batchRef.inventoryItemId })
+          .forNoKeyUpdate()
+          .first()
+        const batch = await tx.orm.public.InventoryBatch
+          .where({ id: inventoryBatchId })
+          .forNoKeyUpdate()
+          .first()
+        if (!item || !batch) throw new AppError('No batch found', 404)
+
+        const updateData = {}
+        let delta = { units: 0n, scale: 0 }
+
+        if (newBatch.quantityRemaining !== undefined) {
+          const nextQty = parseDecimal(String(newBatch.quantityRemaining))
+          if (nextQty.units < 0n) {
+            throw new AppError('Remaining quantity cannot be negative', 400)
+          }
+          const prevQty = parseDecimal(batch.quantityRemaining)
+          delta = subtractDecimals(nextQty, prevQty)
+          updateData.quantityRemaining = decimalToString(nextQty)
+        }
+
+        if (newBatch.expiresAt !== undefined) {
+          const expiresAt =
+            newBatch.expiresAt === null ? null : new Date(newBatch.expiresAt)
+          if (
+            expiresAt &&
+            expiresAt.getTime() < new Date(batch.receivedAt).getTime()
+          ) {
+            throw new AppError('Expiration must not precede the received date', 400)
+          }
+          updateData.expiresAt = expiresAt
+        }
+
+        if (newBatch.notes !== undefined) {
+          updateData.notes = newBatch.notes
+        }
+
+        const updatedBatch =
+          Object.keys(updateData).length > 0
+            ? await tx.orm.public.InventoryBatch
+                .where({ id: inventoryBatchId })
+                .update(updateData)
+            : batch
+
+        let movement = null
+
+        if (delta.units !== 0n) {
+          const stockBefore = parseDecimal(item.stock)
+          const stockAfter = addDecimals(stockBefore, delta)
+          if (stockAfter.units < 0n) {
+            throw new AppError('Adjustment would make total stock negative', 409)
+          }
+
+          await tx.orm.public.InventoryItem
+            .where({ id: item.id })
+            .update({ stock: decimalToString(stockAfter) })
+
+          movement = await tx.orm.public.StockMovement.create({
+            inventoryItemId: item.id,
+            inventoryBatchId: batch.id,
+            userId,
+            type: 'ADJUSTMENT',
+            quantity: decimalToString(delta),
+            stockBefore: decimalToString(stockBefore),
+            stockAfter: decimalToString(stockAfter),
+            notes: newBatch.notes ?? `Edited batch #${batch.id}`,
+          })
+        }
+
+        return { batch: updatedBatch, movement }
+      })
+    },
+
     async getExpiryReport() {
       const db = await getDb()
       return db.transaction(

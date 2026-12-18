@@ -828,6 +828,22 @@ function configureOpenApiDoc() {
             },
             required: ['purgedCount'],
           },
+          EditBatchRequestDTO: {
+            type: 'object',
+            properties: {
+              quantityRemaining: { type: 'integer' },
+              expiresAt: { type: 'string', format: 'date-time' },
+              notes: { type: 'string', maxLength: 500, nullable: true },
+            }
+          },
+          EditBatchResponseDTO: {
+            type: 'object',
+            properties: {
+              batch: { $ref: '#/components/schemas/InventoryBatchDTO' },
+              movement: { $ref: '#/components/schemas/StockMovementDTO' },
+            },
+            required: ['batch', 'movement'],
+          },
         },
       },
     },
