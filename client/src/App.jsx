@@ -1,58 +1,171 @@
-import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import NavBar from "./components/NavBar";
+import LoginPage from "./pages/LoginPage";
 import AppRoutes from "./routes/AppRoutes";
+import { ToastProvider } from "./contexts/ToastContext";
+import { useToast } from "./hooks/useToast";
+import { ApiError, authApi } from "./services/api";
 
-export default function App() {
-  const [isModeMahir, setIsModeMahir] = useState(true);
-  const location = useLocation();
+const ADVANCED_MODE_KEY = "capcinku.advanced-mode.v1";
+let pendingRefreshPromise = null;
+
+function restoreSessionOnce() {
+  if (!pendingRefreshPromise) {
+    pendingRefreshPromise = authApi.refresh().finally(() => {
+      setTimeout(() => {
+        pendingRefreshPromise = null;
+      }, 100);
+    });
+  }
+  return pendingRefreshPromise;
+}
+
+function readStoredAdvancedMode(fallback = false) {
+  try {
+    const raw = localStorage.getItem(ADVANCED_MODE_KEY);
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+  } catch {
+    // Abaikan error storage
+  }
+  return Boolean(fallback);
+}
+
+function CapcinkuShell() {
+  const { showToast } = useToast();
+  const [currentUser, setCurrentUser] = useState(null);
+  const [advancedMode, setAdvancedMode] = useState(() =>
+    readStoredAdvancedMode(false),
+  );
+  const [isRestoringSession, setIsRestoringSession] = useState(true);
+  const [authError, setAuthError] = useState("");
   const navigate = useNavigate();
-  const role = location.pathname.startsWith("/karyawan")
-    ? "karyawan"
-    : "admin";
-  const activeTab = location.pathname.split("/").at(-1);
 
-  const handleToggleMahir = () => {
-    const nextState = !isModeMahir;
-    setIsModeMahir(nextState);
-    if (!nextState && activeTab === "feedback") {
-      navigate("/karyawan/kasir");
+  const applyUserSession = (user) => {
+    setCurrentUser(user);
+    setAdvancedMode(readStoredAdvancedMode(user?.advancedModeEnabled));
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    restoreSessionOnce()
+      .then((user) => {
+        if (active) applyUserSession(user);
+      })
+      .catch((error) => {
+        if (error instanceof ApiError && error.status === 401) return;
+        if (active) {
+          setAuthError(
+            error?.message || "Tidak dapat menghubungi server. Coba lagi.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setIsRestoringSession(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleToggleAdvancedMode = () => {
+    setAdvancedMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(ADVANCED_MODE_KEY, String(next));
+      } catch {
+        // Abaikan error storage
+      }
+      return next;
+    });
+  };
+
+  const handleLogin = async ({ identifier, email, password }) => {
+    setAuthError("");
+    try {
+      const loginEmail = (identifier || email || "").trim().toLowerCase();
+      const user = await authApi.login(loginEmail, password);
+      applyUserSession(user);
+      navigate(
+        user.role === "karyawan" ? "/karyawan/kasir" : "/admin/ringkasan",
+        {
+          replace: true,
+        },
+      );
+    } catch (error) {
+      setAuthError(error?.message || "Email atau password salah.");
+      throw error;
     }
   };
 
-  const handleSwitchRole = () => {
-    navigate(role === "admin" ? "/karyawan/kasir" : "/admin/ringkasan");
+  const handleLogout = async () => {
+    pendingRefreshPromise = null;
+    setCurrentUser(null);
+    navigate("/", { replace: true });
+    try {
+      await authApi.logout();
+    } catch (error) {
+      showToast(
+        error?.message || "Sesi lokal berakhir, tetapi logout gagal.",
+        "error",
+      );
+    }
   };
+
+  if (isRestoringSession) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center bg-bg-main px-4 select-none">
+        {/* Ikon / Logo Berdenyut */}
+        <div className="relative flex items-center justify-center mb-5">
+          <span className="absolute inline-flex h-16 w-16 rounded-2xl bg-emerald-500/20 animate-ping" />
+          <img
+            src="/192x192.png"
+            alt="Logo Capcinku"
+            className="relative h-14 w-14 object-contain"
+          />
+        </div>
+
+        {/* Nama Brand & Teks Status */}
+        <h1 className="text-lg font-semibold tracking-tight text-slate-800">
+          Capcinku
+        </h1>
+        <p className="mt-1 text-xs text-slate-500">Memeriksa sesi</p>
+
+        {/* Tiga Titik Animasi */}
+        <div className="mt-5 flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-emerald-600 animate-bounce [animation-delay:-0.3s]" />
+          <span className="h-2 w-2 rounded-full bg-emerald-600 animate-bounce [animation-delay:-0.15s]" />
+          <span className="h-2 w-2 rounded-full bg-emerald-600 animate-bounce" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return <LoginPage onLogin={handleLogin} initialError={authError} />;
+  }
 
   return (
     <div className="min-h-screen bg-bg-main font-sans">
       <NavBar
-        role={role}
-        isModeMahir={isModeMahir}
-        onToggleModeMahir={handleToggleMahir}
-        activeTab={activeTab}
-        onLogout={handleSwitchRole}
+        role={currentUser.role}
+        userName={currentUser.userName || currentUser.name}
+        advancedMode={advancedMode}
+        onToggleAdvancedMode={handleToggleAdvancedMode}
+        onLogout={handleLogout}
       />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-4">
-        <div className="bg-white border border-border-main rounded-xl px-4 py-2.5 text-xs text-slate-600 flex items-center justify-between">
-          <span>
-            Role aktif:{" "}
-            <strong className="text-slate-900 uppercase">{role}</strong> •
-            Halaman:{" "}
-            <strong className="text-slate-900">{activeTab}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={handleSwitchRole}
-            className="px-3 py-1.5 rounded-lg bg-brand-mint hover:bg-brand-mint-hover text-brand-primary font-semibold cursor-pointer transition"
-          >
-            Tes Ganti Role ({role === "admin" ? "Ke Karyawan" : "Ke Admin"})
-          </button>
-        </div>
-      </div>
-
-      <AppRoutes isModeMahir={isModeMahir} />
+      <AppRoutes currentUser={currentUser} advancedMode={advancedMode} />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <CapcinkuShell />
+    </ToastProvider>
   );
 }

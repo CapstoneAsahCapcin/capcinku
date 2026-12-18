@@ -32,7 +32,7 @@
     "temporal-polyfill": "^1.0.9"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "nodemon": "^3.1.11",
     "prisma": "^8.0.0-rc.40"
   }
