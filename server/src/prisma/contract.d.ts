@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'f48dc9ad4546ebd0cb4af355343de01275e1d6db5b2ff4445abb3b77f52e659e'>;
+  StorageHashBase<'48e697102692beafe5efad6e655e322ab3034c2a2f03575f6e8ee0451da1de9e'>;
 export type ExecutionHash =
   ExecutionHashBase<'99e35eefe0229adc6cc370bcb1bf16158a671e659967d01cf0b5f353f3654231'>;
 export type ProfileHash =
@@ -279,6 +279,12 @@ type FieldTypeOverrides = {
           readonly input: 'SESUAI' | 'TIDAK_SESUAI';
         };
       };
+      readonly Product: {
+        readonly size: {
+          readonly output: 'SMALL' | 'MEDIUM' | 'LARGE';
+          readonly input: 'SMALL' | 'MEDIUM' | 'LARGE';
+        };
+      };
       readonly StockMovement: {
         readonly type: {
           readonly output: 'RESTOCK' | 'SALE' | 'ADJUSTMENT' | 'WASTE';
@@ -323,6 +329,12 @@ type ColumnTypeOverrides = {
       readonly feedbackStatus: {
         readonly output: 'SESUAI' | 'TIDAK_SESUAI';
         readonly input: 'SESUAI' | 'TIDAK_SESUAI';
+      };
+    };
+    readonly Product: {
+      readonly size: {
+        readonly output: 'SMALL' | 'MEDIUM' | 'LARGE';
+        readonly input: 'SMALL' | 'MEDIUM' | 'LARGE';
       };
     };
     readonly StockMovement: {
@@ -452,6 +464,7 @@ export namespace Models {
     isActive: FieldOutputTypes['public']['Product']['isActive'];
     name: FieldOutputTypes['public']['Product']['name'];
     price: FieldOutputTypes['public']['Product']['price'];
+    size: FieldOutputTypes['public']['Product']['size'];
     updatedAt: FieldOutputTypes['public']['Product']['updatedAt'];
     recipes: public_ProductRecipe[];
     salesForecasts: public_ProductSalesForecast[];
@@ -495,7 +508,9 @@ export namespace Models {
     inventoryBatchId: FieldOutputTypes['public']['StockMovement']['inventoryBatchId'];
     inventoryItemId: FieldOutputTypes['public']['StockMovement']['inventoryItemId'];
     notes: FieldOutputTypes['public']['StockMovement']['notes'];
+    purgedAt: FieldOutputTypes['public']['StockMovement']['purgedAt'];
     quantity: FieldOutputTypes['public']['StockMovement']['quantity'];
+    restoredAt: FieldOutputTypes['public']['StockMovement']['restoredAt'];
     stockAfter: FieldOutputTypes['public']['StockMovement']['stockAfter'];
     stockBefore: FieldOutputTypes['public']['StockMovement']['stockBefore'];
     transactionId: FieldOutputTypes['public']['StockMovement']['transactionId'];
@@ -1177,6 +1192,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly size: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly updatedAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -1477,10 +1498,24 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly purgedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
                 readonly quantity: {
                   readonly dataType: 'pg/numeric';
                   readonly codecId: 'pg/numeric@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly restoredAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly stockAfter: {
@@ -1879,6 +1914,10 @@ type ContractBase = Omit<
             readonly PaymentMethod: {
               readonly kind: 'valueSet';
               readonly values: readonly ['CASH', 'CASHLESS'];
+            };
+            readonly ProductSize: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['SMALL', 'MEDIUM', 'LARGE'];
             };
             readonly StockMovementType: {
               readonly kind: 'valueSet';
@@ -2525,6 +2564,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
               };
+              readonly size: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -2578,6 +2621,7 @@ type ContractBase = Omit<
                 readonly isActive: { readonly column: 'isActive' };
                 readonly name: { readonly column: 'name' };
                 readonly price: { readonly column: 'price' };
+                readonly size: { readonly column: 'size' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
@@ -2810,9 +2854,25 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly purgedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly quantity: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly restoredAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
               };
               readonly stockAfter: {
                 readonly nullable: false;
@@ -2891,7 +2951,9 @@ type ContractBase = Omit<
                 readonly inventoryBatchId: { readonly column: 'inventoryBatchId' };
                 readonly inventoryItemId: { readonly column: 'inventoryItemId' };
                 readonly notes: { readonly column: 'notes' };
+                readonly purgedAt: { readonly column: 'purgedAt' };
                 readonly quantity: { readonly column: 'quantity' };
+                readonly restoredAt: { readonly column: 'restoredAt' };
                 readonly stockAfter: { readonly column: 'stockAfter' };
                 readonly stockBefore: { readonly column: 'stockBefore' };
                 readonly transactionId: { readonly column: 'transactionId' };
@@ -3192,6 +3254,14 @@ type ContractBase = Omit<
               { readonly name: 'CASHLESS'; readonly value: 'CASHLESS' },
             ];
           };
+          readonly ProductSize: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'SMALL'; readonly value: 'SMALL' },
+              { readonly name: 'MEDIUM'; readonly value: 'MEDIUM' },
+              { readonly name: 'LARGE'; readonly value: 'LARGE' },
+            ];
+          };
           readonly StockMovementType: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -3224,6 +3294,11 @@ type ContractBase = Omit<
           readonly PaymentMethod: readonly [
             { readonly name: 'CASH'; readonly value: 'CASH' },
             { readonly name: 'CASHLESS'; readonly value: 'CASHLESS' },
+          ];
+          readonly ProductSize: readonly [
+            { readonly name: 'SMALL'; readonly value: 'SMALL' },
+            { readonly name: 'MEDIUM'; readonly value: 'MEDIUM' },
+            { readonly name: 'LARGE'; readonly value: 'LARGE' },
           ];
           readonly StockMovementType: readonly [
             { readonly name: 'RESTOCK'; readonly value: 'RESTOCK' },

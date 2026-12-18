@@ -17,6 +17,11 @@ function createAuthController(authService) {
       return respondWithSession(res, 201, session)
     },
 
+    registerAdmin: async (req, res) => {
+      const session = await authService.registerAdmin(req.body)
+      return respondWithSession(res, 201, session)
+    },
+
     login: async (req, res) => {
       const session = await authService.login(req.body)
       return respondWithSession(res, 200, session)
@@ -50,6 +55,11 @@ function createAuthController(authService) {
     },
 
     me: (req, res) => res.status(200).json({ user: req.user }),
+
+    updateMe: async (req, res) => {
+      const user = await authService.updateProfile(req.user.id, req.body)
+      return res.status(200).json({ user })
+    },
   }
 }
 

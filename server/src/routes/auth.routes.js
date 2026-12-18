@@ -9,6 +9,7 @@ import {
   loginSchema,
   forgotPasswordSchema,
   changeUserPasswordSchema,
+  updateProfileSchema,
 } from '../validations/auth.validation.js'
 
 let prismaDbPromise
@@ -73,6 +74,44 @@ function createAuthRouter(options = {}) {
    *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.post('/register', validate(registerSchema), controller.register)
+
+  /**
+   * @openapi
+   * /api/auth/register-admin:
+   *   post:
+   *     summary: Mendaftarkan akun admin
+   *     tags: [Autentikasi]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/RegisterRequest'
+   *     responses:
+   *       201:
+   *         description: Akun admin berhasil dibuat dan cookie refresh diterbitkan.
+   *         headers:
+   *           Set-Cookie:
+   *             schema:
+   *               type: string
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/AuthSession'
+   *       400:
+   *         description: Data pendaftaran tidak valid.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ValidationErrorResponse'
+   *       409:
+   *         description: Email sudah terdaftar.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   */
+  router.post('/register-admin', validate(registerSchema), controller.registerAdmin)
 
   /**
    * @openapi
@@ -304,6 +343,58 @@ function createAuthRouter(options = {}) {
     authenticate(authService.authenticateAccessToken),
     authorize([ROLES.USER, ROLES.ADMIN]),
     controller.me,
+  )
+
+  /**
+   * @openapi
+   * /api/auth/me:
+   *   patch:
+   *     summary: Mengubah nama/username dan email akun sendiri
+   *     tags: [Autentikasi]
+   *     security:
+   *       - bearerAuth: []
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/UpdateProfileRequest'
+   *     responses:
+   *       200:
+   *         description: Profil pengguna berhasil diperbarui.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 user:
+   *                   $ref: '#/components/schemas/AuthUser'
+   *               required: [user]
+   *       400:
+   *         description: Data profil tidak valid.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ValidationErrorResponse'
+   *       401:
+   *         description: Access token tidak valid atau kedaluwarsa.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *       409:
+   *         description: Email sudah digunakan oleh akun lain.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   */
+  router.patch(
+    '/me',
+    authenticate(authService.authenticateAccessToken),
+    authorize([ROLES.USER, ROLES.ADMIN]),
+    validate(updateProfileSchema),
+    controller.updateMe,
   )
 
   return router

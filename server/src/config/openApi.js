@@ -214,6 +214,11 @@ function configureOpenApiDoc() {
             additionalProperties: false,
             properties: {
               name: { type: 'string', minLength: 1, maxLength: 100 },
+              size: {
+                type: 'string',
+                enum: ['SMALL', 'MEDIUM', 'LARGE'],
+                nullable: true,
+              },
               price: { type: 'number', minimum: 0, maximum: 9999999999.99 },
               recipes: {
                 type: 'array',
@@ -230,6 +235,11 @@ function configureOpenApiDoc() {
             minProperties: 1,
             properties: {
               name: { type: 'string', minLength: 1, maxLength: 100 },
+              size: {
+                type: 'string',
+                enum: ['SMALL', 'MEDIUM', 'LARGE'],
+                nullable: true,
+              },
               price: { type: 'number', minimum: 0, maximum: 9999999999.99 },
               isActive: { type: 'boolean' },
               recipes: {
@@ -280,6 +290,11 @@ function configureOpenApiDoc() {
             properties: {
               id: { type: 'integer' },
               name: { type: 'string' },
+              size: {
+                type: 'string',
+                enum: ['SMALL', 'MEDIUM', 'LARGE'],
+                nullable: true,
+              },
               price: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
               isActive: { type: 'boolean' },
               recipes: {
@@ -654,6 +669,164 @@ function configureOpenApiDoc() {
               message: { type: 'string' },
             },
             required: ['message'],
+          },
+          UpdateProfileRequest: {
+            type: 'object',
+            additionalProperties: false,
+            minProperties: 1,
+            properties: {
+              name: {
+                type: 'string',
+                minLength: 1,
+                maxLength: 100,
+                nullable: true,
+              },
+              email: { type: 'string', format: 'email', maxLength: 254 },
+            },
+          },
+          AdminUserDTO: {
+            type: 'object',
+            properties: {
+              id: { type: 'integer' },
+              email: { type: 'string', format: 'email' },
+              name: { type: 'string', nullable: true },
+              role: { type: 'string', enum: ['admin', 'employee'] },
+              isActive: { type: 'boolean' },
+              advancedModeEnabled: { type: 'boolean' },
+              createdAt: { type: 'string', format: 'date-time' },
+            },
+            required: ['id', 'email', 'name', 'role', 'isActive', 'advancedModeEnabled'],
+          },
+          AdminUserResponseDTO: {
+            type: 'object',
+            properties: {
+              user: { $ref: '#/components/schemas/AdminUserDTO' },
+            },
+            required: ['user'],
+          },
+          AdminUserListResponseDTO: {
+            type: 'object',
+            properties: {
+              users: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/AdminUserDTO' },
+              },
+            },
+            required: ['users'],
+          },
+          CreateAdminUserRequestDTO: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              name: { type: 'string', minLength: 1, maxLength: 100, nullable: true },
+              email: { type: 'string', format: 'email', maxLength: 254 },
+              password: { type: 'string', minLength: 8, maxLength: 128 },
+              role: { type: 'string', enum: ['admin', 'employee'] },
+              advancedModeEnabled: { type: 'boolean', default: false },
+            },
+            required: ['email', 'password', 'role'],
+          },
+          UpdateAdminUserRequestDTO: {
+            type: 'object',
+            additionalProperties: false,
+            minProperties: 1,
+            properties: {
+              name: { type: 'string', minLength: 1, maxLength: 100, nullable: true },
+              email: { type: 'string', format: 'email', maxLength: 254 },
+              password: { type: 'string', minLength: 8, maxLength: 128 },
+              role: { type: 'string', enum: ['admin', 'employee'] },
+              isActive: { type: 'boolean' },
+              advancedModeEnabled: { type: 'boolean' },
+            },
+          },
+          TransactionListResponseDTO: {
+            type: 'object',
+            properties: {
+              transactions: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/TransactionDTO' },
+              },
+            },
+            required: ['transactions'],
+          },
+          TransactionRecapSummaryDTO: {
+            type: 'object',
+            properties: {
+              count: { type: 'integer' },
+              totalActualCash: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              totalActualCashless: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              totalSales: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              totalRecordedCash: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              totalRecordedCashless: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              totalCincauSold: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+            },
+            required: [
+              'count',
+              'totalActualCash',
+              'totalActualCashless',
+              'totalSales',
+              'totalRecordedCash',
+              'totalRecordedCashless',
+              'totalCincauSold',
+            ],
+          },
+          TransactionRecapListResponseDTO: {
+            type: 'object',
+            properties: {
+              recaps: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/TransactionRecapDTO' },
+              },
+              summary: { $ref: '#/components/schemas/TransactionRecapSummaryDTO' },
+            },
+            required: ['recaps', 'summary'],
+          },
+          WasteRecordDTO: {
+            type: 'object',
+            properties: {
+              id: { type: 'integer' },
+              inventoryItemId: { type: 'integer' },
+              inventoryBatchId: { type: 'integer', nullable: true },
+              quantity: { type: 'string', pattern: '^-?\\d+(\\.\\d+)?$' },
+              notes: { type: 'string', nullable: true },
+              restoredAt: { type: 'string', format: 'date-time', nullable: true },
+              canRestore: { type: 'boolean' },
+              expiresAt: { type: 'string', format: 'date-time' },
+              createdAt: { type: 'string', format: 'date-time' },
+            },
+            required: ['id', 'inventoryItemId', 'quantity', 'canRestore', 'expiresAt'],
+          },
+          WasteListResponseDTO: {
+            type: 'object',
+            properties: {
+              waste: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/WasteRecordDTO' },
+              },
+            },
+            required: ['waste'],
+          },
+          RestoreWasteRequestDTO: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              notes: { type: 'string', maxLength: 500, nullable: true },
+            },
+          },
+          RestoreWasteResponseDTO: {
+            type: 'object',
+            properties: {
+              restoredMovement: { $ref: '#/components/schemas/StockMovementDTO' },
+              adjustmentMovement: { $ref: '#/components/schemas/StockMovementDTO' },
+            },
+            required: ['restoredMovement', 'adjustmentMovement'],
+          },
+          PurgeWasteResponseDTO: {
+            type: 'object',
+            properties: {
+              purgedCount: { type: 'integer' },
+            },
+            required: ['purgedCount'],
           },
         },
       },

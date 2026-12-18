@@ -32,8 +32,25 @@ const createTransactionRecapSchema = Joi.object({
   note: Joi.string().trim().max(500).allow(null),
 })
 
+const listTransactionsQuerySchema = Joi.object({
+  userId: Joi.number().integer().positive().max(2147483647),
+  paymentMethod: Joi.string().valid('CASH', 'CASHLESS'),
+  startDate: Joi.string().isoDate(),
+  endDate: Joi.string().isoDate(),
+  limit: Joi.number().integer().min(1).max(200).default(50),
+})
+
+const listRecapsQuerySchema = Joi.object({
+  userId: Joi.number().integer().positive().max(2147483647),
+  startDate: Joi.string().isoDate(),
+  endDate: Joi.string().isoDate(),
+  limit: Joi.number().integer().min(1).max(200).default(50),
+})
+
 export {
   createTransactionSchema,
   transactionIdParamsSchema,
   createTransactionRecapSchema,
+  listTransactionsQuerySchema,
+  listRecapsQuerySchema,
 }

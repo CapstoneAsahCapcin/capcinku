@@ -519,3 +519,60 @@ test('rejects password hashes that are not Argon2id', async (t) => {
   assert.equal(response.status, 401)
   assert.equal(api.refreshTokens.length, 0)
 })
+
+test('registers admin accounts and updates authenticated user profile', async (t) => {
+  const api = await createTestApi()
+  t.after(() => new Promise((resolve) => api.server.close(resolve)))
+
+  const registerAdminResponse = await fetch(`${api.baseUrl}/register-admin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Owner Capcin',
+      email: 'owner@example.com',
+      password: 'admin-password-123',
+    }),
+  })
+  assert.equal(registerAdminResponse.status, 201)
+  const adminSession = await registerAdminResponse.json()
+  assert.equal(adminSession.user.role, 'admin')
+  assert.equal(adminSession.user.name, 'Owner Capcin')
+
+  const registerUserResponse = await fetch(`${api.baseUrl}/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Kasir Satu',
+      email: 'kasir1@example.com',
+      password: 'user-password-123',
+    }),
+  })
+  assert.equal(registerUserResponse.status, 201)
+  const userSession = await registerUserResponse.json()
+
+  const conflictResponse = await fetch(`${api.baseUrl}/me`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${userSession.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email: 'owner@example.com' }),
+  })
+  assert.equal(conflictResponse.status, 409)
+
+  const updateResponse = await fetch(`${api.baseUrl}/me`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${userSession.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: 'Kasir Baru',
+      email: 'kasir.baru@example.com',
+    }),
+  })
+  assert.equal(updateResponse.status, 200)
+  const updatedBody = await updateResponse.json()
+  assert.equal(updatedBody.user.name, 'Kasir Baru')
+  assert.equal(updatedBody.user.email, 'kasir.baru@example.com')
+})

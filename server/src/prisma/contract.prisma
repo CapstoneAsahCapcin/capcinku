@@ -5,6 +5,12 @@ enum UserRole {
   USER
 }
 
+enum ProductSize {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
 enum PaymentMethod {
   CASH
   CASHLESS
@@ -62,10 +68,11 @@ model RefreshToken {
 
 
 model Product {
-  id        Int      @id @default(autoincrement())
+  id        Int          @id @default(autoincrement())
   name      String
+  size      ProductSize?
   price     Decimal
-  isActive  Boolean  @default(true)
+  isActive  Boolean      @default(true)
 
   recipes           ProductRecipe[]
   transactionDetails TransactionDetail[]
@@ -173,6 +180,8 @@ model StockMovement {
   stockBefore     Decimal
   stockAfter      Decimal
   notes           String?
+  restoredAt      DateTime?
+  purgedAt        DateTime?
 
   inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
   inventoryBatch InventoryBatch? @relation(fields: [inventoryBatchId], references: [id])

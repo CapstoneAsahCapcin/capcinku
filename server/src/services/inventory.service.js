@@ -20,6 +20,14 @@ function compareDecimals(left, right) {
   return aligned.left < aligned.right ? -1 : 1
 }
 
+const WASTE_RETENTION_DAYS = 30
+const WASTE_RETENTION_MS = WASTE_RETENTION_DAYS * 24 * 60 * 60 * 1000
+
+function isWasteExpired(movement, now = Date.now()) {
+  if (movement.purgedAt) return true
+  return now - new Date(movement.createdAt).getTime() > WASTE_RETENTION_MS
+}
+
 function buildExpirationDate(receivedAt, shelfLifeDays) {
   if (shelfLifeDays === null || shelfLifeDays === undefined) return null
   return new Date(receivedAt.getTime() + shelfLifeDays * 24 * 60 * 60 * 1000)
@@ -82,11 +90,12 @@ function createInventoryService({ getDb }) {
       )
     },
 
-    async createProduct({ name, price, recipes }) {
+    async createProduct({ name, size = null, price, recipes }) {
       const db = await getDb()
       return db.transaction(async (tx) => {
         const product = await tx.orm.public.Product.create({
           name,
+          size: size ?? null,
           price: String(price),
         })
         await replaceRecipes(tx, product.id, recipes)
@@ -385,6 +394,149 @@ function createInventoryService({ getDb }) {
           stockAfter: decimalToString(stockAfter),
           notes: notes ?? null,
         })
+      })
+    },
+
+    async listWaste({ inventoryItemId, includeRestored = false, limit = 50 } = {}) {
+      const db = await getDb()
+      const now = Date.now()
+      let query = db.orm.public.StockMovement.where({ type: 'WASTE' })
+      if (inventoryItemId !== undefined) {
+        query = query.where({ inventoryItemId })
+      }
+
+      const rows = await query
+        .orderBy((movement) => movement.createdAt.desc())
+        .all()
+
+      const visible = rows
+        .filter((movement) => !isWasteExpired(movement, now))
+        .filter((movement) => includeRestored || !movement.restoredAt)
+        .slice(0, limit)
+
+      return Promise.all(
+        visible.map(async (movement) => ({
+          ...movement,
+          canRestore: !movement.restoredAt,
+          expiresAt: new Date(
+            new Date(movement.createdAt).getTime() + WASTE_RETENTION_MS,
+          ).toISOString(),
+          inventoryItem: await db.orm.public.InventoryItem
+            .where({ id: movement.inventoryItemId })
+            .first(),
+        })),
+      )
+    },
+
+    async restoreWaste({ movementId, notes, userId }) {
+      const db = await getDb()
+
+      return db.transaction(async (tx) => {
+        const movement = await tx.orm.public.StockMovement
+          .where({ id: movementId, type: 'WASTE' })
+          .forNoKeyUpdate()
+          .first()
+
+        if (!movement) {
+          throw new AppError('Waste movement not found', 404)
+        }
+        if (movement.restoredAt) {
+          throw new AppError('Waste movement has already been restored', 409)
+        }
+        if (isWasteExpired(movement)) {
+          throw new AppError(
+            'Waste record has expired past the 30-day retention period and cannot be restored',
+            409,
+          )
+        }
+
+        const item = await tx.orm.public.InventoryItem
+          .where({ id: movement.inventoryItemId })
+          .forNoKeyUpdate()
+          .first()
+        if (!item) {
+          throw new AppError('Inventory item not found', 404)
+        }
+
+        const parsedQuantity = parseDecimal(movement.quantity)
+        const restoredAmount = {
+          units:
+            parsedQuantity.units < 0n
+              ? -parsedQuantity.units
+              : parsedQuantity.units,
+          scale: parsedQuantity.scale,
+        }
+
+        if (movement.inventoryBatchId !== null && movement.inventoryBatchId !== undefined) {
+          const batch = await tx.orm.public.InventoryBatch
+            .where({ id: movement.inventoryBatchId })
+            .forNoKeyUpdate()
+            .first()
+          if (batch) {
+            const batchAfter = addDecimals(
+              parseDecimal(batch.quantityRemaining),
+              restoredAmount,
+            )
+            await tx.orm.public.InventoryBatch
+              .where({ id: batch.id })
+              .update({ quantityRemaining: decimalToString(batchAfter) })
+          }
+        }
+
+        const stockBefore = parseDecimal(item.stock)
+        const stockAfter = addDecimals(stockBefore, restoredAmount)
+        await tx.orm.public.InventoryItem
+          .where({ id: item.id })
+          .update({ stock: decimalToString(stockAfter) })
+
+        const restoredAt = new Date()
+        await tx.orm.public.StockMovement
+          .where({ id: movementId })
+          .update({ restoredAt })
+
+        const adjustmentMovement = await tx.orm.public.StockMovement.create({
+          inventoryItemId: item.id,
+          inventoryBatchId: movement.inventoryBatchId ?? null,
+          userId,
+          type: 'ADJUSTMENT',
+          quantity: decimalToString(restoredAmount),
+          stockBefore: decimalToString(stockBefore),
+          stockAfter: decimalToString(stockAfter),
+          notes: notes ?? `Restored from waste movement #${movementId}`,
+        })
+
+        const restoredMovement = await tx.orm.public.StockMovement
+          .where({ id: movementId })
+          .first()
+
+        return { restoredMovement, adjustmentMovement }
+      })
+    },
+
+    async purgeExpiredWaste() {
+      const db = await getDb()
+      const now = Date.now()
+
+      return db.transaction(async (tx) => {
+        const rows = await tx.orm.public.StockMovement
+          .where({ type: 'WASTE' })
+          .forNoKeyUpdate()
+          .all()
+
+        const toPurge = rows.filter(
+          (movement) =>
+            !movement.purgedAt &&
+            now - new Date(movement.createdAt).getTime() > WASTE_RETENTION_MS,
+        )
+
+        const purgedAt = new Date()
+        for (const movement of toPurge) {
+          await tx.orm.public.StockMovement
+            .where({ id: movement.id })
+            .update({ purgedAt })
+        }
+
+        return { purgedCount: toPurge.length }
       })
     },
   }

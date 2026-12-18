@@ -67,6 +67,7 @@ function createTestApi({ role = 'employee', inventoryBatches = [] } = {}) {
           )
         const query = {
           where: (criteria) => createQuery([...conditions, criteria]),
+          orderBy: () => query,
           first: async () => {
             const record = matches()[0]
             return record ? { ...record } : null
@@ -94,9 +95,11 @@ function createTestApi({ role = 'employee', inventoryBatches = [] } = {}) {
         modelName,
         {
           where: (criteria) => createQuery([criteria]),
+          orderBy: () => createQuery([]),
           create: async (data) => {
             const record = {
               id: collection.reduce((highest, item) => Math.max(highest, item.id), 0) + 1,
+              createdAt: new Date().toISOString(),
               ...data,
             }
             collection.push(record)
@@ -355,4 +358,98 @@ test('rejects expired stock and consumes valid batches by earliest expiry', asyn
   })
   assert.equal(mismatchedResponse.status, 409)
   assert.equal(mismatchedApi.records.transactions.length, 0)
+})
+
+test('lists transactions and recaps with summary for employees and admins', async (t) => {
+  const employeeApi = createTestApi({ role: 'employee' })
+  await employeeApi.ready
+  t.after(() => new Promise((resolve) => employeeApi.server.close(resolve)))
+
+  const txResponse = await transactionRequest(employeeApi, '', {
+    items: [{ productId: 7, quantity: 2 }],
+    amountPaid: 25,
+    paymentMethod: 'CASH',
+  })
+  assert.equal(txResponse.status, 201)
+  const tx = (await txResponse.json()).transaction
+
+  const recapResponse = await transactionRequest(
+    employeeApi,
+    `/${tx.id}/recap`,
+    {
+      actualMoneyInCash: 25,
+      actualMoneyInCashless: 0,
+      totalSales: 25,
+      recordedCashPayment: 25,
+      recordedCashlessPayment: 0,
+      totalCincauSold: 0.5,
+      note: 'Sesuai',
+    },
+  )
+  assert.equal(recapResponse.status, 201)
+
+  const listTxResponse = await fetch(
+    `http://127.0.0.1:${employeeApi.server.address().port}/api/transactions`,
+    { headers: { Authorization: 'Bearer valid-token' } },
+  )
+  assert.equal(listTxResponse.status, 200)
+  const listedTx = await listTxResponse.json()
+  assert.equal(listedTx.transactions.length, 1)
+  assert.equal(listedTx.transactions[0].recap.note, 'Sesuai')
+
+  const listRecapsResponse = await fetch(
+    `http://127.0.0.1:${employeeApi.server.address().port}/api/transactions/recaps`,
+    { headers: { Authorization: 'Bearer valid-token' } },
+  )
+  assert.equal(listRecapsResponse.status, 200)
+  const recapsBody = await listRecapsResponse.json()
+  assert.equal(recapsBody.recaps.length, 1)
+  assert.equal(recapsBody.summary.count, 1)
+  assert.equal(recapsBody.summary.totalSales, '25.00')
+  assert.equal(recapsBody.summary.totalCincauSold, '0.5')
+
+  const getRecapResponse = await fetch(
+    `http://127.0.0.1:${employeeApi.server.address().port}/api/transactions/${tx.id}/recap`,
+    { headers: { Authorization: 'Bearer valid-token' } },
+  )
+  assert.equal(getRecapResponse.status, 200)
+  assert.equal((await getRecapResponse.json()).recap.transactionId, tx.id)
+
+  // Admin can view all recaps across users
+  const adminApi = createTestApi({ role: 'admin' })
+  await adminApi.ready
+  t.after(() => new Promise((resolve) => adminApi.server.close(resolve)))
+  adminApi.records.transactions.push({
+    id: 1,
+    transactionNumber: 'TX-1',
+    userId: 99,
+    totalPrice: '12.50',
+    amountPaid: '12.50',
+    changeAmount: '0.00',
+    paymentMethod: 'CASH',
+    status: 'COMPLETED',
+    createdAt: new Date().toISOString(),
+  })
+  adminApi.records.recaps.push({
+    id: 1,
+    transactionId: 1,
+    userId: 99,
+    actualMoneyInCash: '12.50',
+    actualMoneyInCashless: '0.00',
+    totalSales: '12.50',
+    recordedCashPayment: '12.50',
+    recordedCashlessPayment: '0.00',
+    totalCincauSold: '0.25',
+    note: 'Shift 1',
+    createdAt: new Date().toISOString(),
+  })
+
+  const adminRecaps = await fetch(
+    `http://127.0.0.1:${adminApi.server.address().port}/api/transactions/recaps`,
+    { headers: { Authorization: 'Bearer valid-token' } },
+  )
+  assert.equal(adminRecaps.status, 200)
+  const adminBody = await adminRecaps.json()
+  assert.equal(adminBody.summary.count, 1)
+  assert.equal(adminBody.summary.totalSales, '12.50')
 })

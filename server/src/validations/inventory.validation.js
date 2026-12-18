@@ -40,6 +40,7 @@ const isoDate = Joi.string()
 
 const productFields = {
   name: Joi.string().trim().min(1).max(100),
+  size: Joi.string().valid('SMALL', 'MEDIUM', 'LARGE').allow(null),
   price: Joi.number().min(0).max(9999999999.99).precision(2),
   isActive: Joi.boolean(),
   recipes: Joi.array().items(recipeSchema).min(1).max(100).unique('inventoryItemId'),
@@ -47,6 +48,7 @@ const productFields = {
 
 const createProductSchema = Joi.object({
   name: productFields.name.required(),
+  size: productFields.size,
   price: productFields.price.required(),
   recipes: productFields.recipes.required(),
 }).required()
@@ -83,13 +85,25 @@ const discardBatchSchema = Joi.object({
   notes: Joi.string().trim().max(500).allow(null),
 }).required()
 
+const listWasteSchema = Joi.object({
+  inventoryItemId: Joi.number().integer().positive().max(2147483647),
+  includeRestored: Joi.boolean().default(false),
+  limit: Joi.number().integer().min(1).max(200).default(50),
+})
+
+const restoreWasteSchema = Joi.object({
+  notes: Joi.string().trim().max(500).allow(null),
+}).default({})
+
 export {
   createInventoryItemSchema,
   createProductSchema,
   discardBatchSchema,
   idParams,
   listMovementsSchema,
+  listWasteSchema,
   restockSchema,
+  restoreWasteSchema,
   updateInventoryItemSchema,
   updateProductSchema,
 }
