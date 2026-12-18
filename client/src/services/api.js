@@ -224,6 +224,13 @@ export const inventoryApi = {
       body,
     });
   },
+  updateBatch(batchId, body) {
+    return apiRequest(`/api/inventory/batches/${batchId}`, {
+      method: "PATCH",
+      body,
+    });
+  },
+
   getExpiryReport() {
     return apiRequest("/api/inventory/expiry");
   },
