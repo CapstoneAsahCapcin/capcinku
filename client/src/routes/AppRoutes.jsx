@@ -11,7 +11,7 @@ import FeedbackRamalan from "../pages/karyawan/FeedbackRamalan";
 
 export default function AppRoutes({ currentUser, advancedMode = false }) {
   const role = currentUser?.role;
-  const homePath = role === "karyawan" ? "/karyawan/kasir" : "/admin/stok";
+  const homePath = role === "karyawan" ? "/karyawan/kasir" : "/admin/ringkasan";
 
   return (
     <Routes>

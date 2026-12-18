@@ -14,7 +14,9 @@ import KartuStatistik, {
 } from "../../components/KartuStatistik";
 import Tabel, { Td } from "../../components/Tabel";
 import FilterSearch from "../../components/FilterSearch";
-import { inventoryApi } from "../../services/api";
+import * as api from "../../services/api";
+
+const { inventoryApi } = api;
 
 const SHIFT_TRX_KEY = "capcinku.shift-transactions.v1";
 const SHIFT_RECAP_KEY = "capcinku.shift-recap.v1";
@@ -28,6 +30,15 @@ function getLocalDateStr(date = new Date()) {
   ].join("-");
 }
 
+function toLocalDateKey(rawDate) {
+  if (!rawDate) return "";
+  if (typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    return rawDate;
+  }
+  const parsed = new Date(rawDate);
+  return Number.isNaN(parsed.getTime()) ? "" : getLocalDateStr(parsed);
+}
+
 const getUnitMultiplier = (unit) =>
   ["kg", "kilogram"].includes(
     String(unit || "")
@@ -37,66 +48,101 @@ const getUnitMultiplier = (unit) =>
     ? 1000
     : 1;
 
-function readPaymentSummary() {
+function summarizeTransactions(transactions, targetDateStr) {
+  let cash = 0;
+  let qris = 0;
+  let cashCount = 0;
+  let qrisCount = 0;
+
+  for (const trx of transactions || []) {
+    const trxDate = toLocalDateKey(
+      trx.date ?? trx.transactionDate ?? trx.createdAt,
+    );
+    if (trxDate !== targetDateStr) continue;
+
+    const total = Number(trx.total ?? trx.totalAmount ?? trx.amount) || 0;
+    const method = String(
+      trx.method ?? trx.paymentMethod ?? "CASH",
+    ).toUpperCase();
+
+    if (method === "QRIS" || method === "CASHLESS") {
+      qris += total;
+      qrisCount += 1;
+    } else {
+      cash += total;
+      cashCount += 1;
+    }
+  }
+
+  return {
+    cash,
+    qris,
+    cashCount,
+    qrisCount,
+    transactionCount: cashCount + qrisCount,
+  };
+}
+
+function readLocalTransactions() {
   try {
-    const todayStr = getLocalDateStr();
     const raw = localStorage.getItem(SHIFT_TRX_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    const todayTrx = Array.isArray(parsed)
-      ? parsed.filter((trx) => trx.date === todayStr)
-      : [];
-
-    let cash = 0;
-    let qris = 0;
-    for (const trx of todayTrx) {
-      const total = Number(trx.total) || 0;
-      if (trx.method === "QRIS") qris += total;
-      else cash += total;
-    }
-
-    return { cash, qris, transactionCount: todayTrx.length };
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return { cash: 0, qris: 0, transactionCount: 0 };
+    return [];
   }
+}
+
+function readPaymentSummary() {
+  return summarizeTransactions(readLocalTransactions(), getLocalDateStr());
 }
 
 function readTargetSoldGram() {
   try {
     const raw = localStorage.getItem(FORECAST_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    return Number(parsed?.prediction?.demandGram) || 0;
+    return (
+      Number(
+        parsed?.prediction?.demandGram ??
+          parsed?.demandGram ??
+          parsed?.predictedDemandGram,
+      ) || 0
+    );
   } catch {
     return 0;
   }
 }
 
-function readRekapList(paymentSummary) {
+function formatTanggalRekap(rawDate) {
+  const dateKey = toLocalDateKey(rawDate);
+  if (!dateKey) return "-";
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(`${dateKey}T00:00:00`));
+}
+
+function normalizeRekapItems(items, fallbackSummary) {
+  return (items || []).map((recap, idx) => ({
+    id: recap.id || recap.transactionId || idx + 1,
+    tanggal: formatTanggalRekap(
+      recap.date ?? recap.recapDate ?? recap.createdAt,
+    ),
+    kasSistem: Number(recap.recordedCashPayment ?? fallbackSummary?.cash) || 0,
+    kasFisik: Number(recap.actualCash) || 0,
+    qris: Number(recap.recordedCashlessPayment ?? fallbackSummary?.qris) || 0,
+    catatan: recap.note ?? recap.notes ?? "",
+  }));
+}
+
+function readLocalRekapItems() {
   try {
     const raw = localStorage.getItem(SHIFT_RECAP_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed) return [];
-
-    const items = Array.isArray(parsed) ? parsed : [parsed];
-    return items.map((recap, idx) => {
-      const tanggal = recap.date
-        ? new Intl.DateTimeFormat("id-ID", {
-            weekday: "short",
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          }).format(new Date(`${recap.date}T00:00:00`))
-        : "-";
-
-      return {
-        id: recap.transactionId || idx + 1,
-        tanggal,
-        kasSistem:
-          Number(recap.recordedCashPayment ?? paymentSummary.cash) || 0,
-        kasFisik: Number(recap.actualCash) || 0,
-        qris: Number(recap.recordedCashlessPayment ?? paymentSummary.qris) || 0,
-        catatan: recap.note || "",
-      };
-    });
+    return Array.isArray(parsed) ? parsed : [parsed];
   } catch {
     return [];
   }
@@ -185,11 +231,12 @@ export default function Ringkasan() {
   const [totalActiveGram, setTotalActiveGram] = useState(0);
   const [yesterdayStockGram, setYesterdayStockGram] = useState(0);
   const [totalSoldGram, setTotalSoldGram] = useState(0);
-  const [growthPercent, setGrowthPercent] = useState(null);
+  const [omzetGrowthPercent, setOmzetGrowthPercent] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
   const [paymentSummary, setPaymentSummary] = useState(readPaymentSummary);
+  const [rawRecaps, setRawRecaps] = useState(readLocalRekapItems);
   const [targetSoldGram, setTargetSoldGram] = useState(readTargetSoldGram);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
@@ -198,6 +245,9 @@ export default function Ringkasan() {
     const handleStorage = (e) => {
       if (e.key === SHIFT_TRX_KEY || e.key === null) {
         setPaymentSummary(readPaymentSummary());
+      }
+      if (e.key === SHIFT_RECAP_KEY || e.key === null) {
+        setRawRecaps(readLocalRekapItems());
       }
       if (e.key === FORECAST_KEY || e.key === null) {
         setTargetSoldGram(readTargetSoldGram());
@@ -214,11 +264,62 @@ export default function Ringkasan() {
       setIsLoading(true);
       setLoadError("");
       try {
-        const [itemRes, expiryRes] = await Promise.all([
-          inventoryApi.getItems(),
-          inventoryApi.getExpiryReport(),
-        ]);
+        const todayStr = getLocalDateStr();
+        const yesterdayDate = new Date();
+        yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+        const yesterdayStr = getLocalDateStr(yesterdayDate);
 
+        const [itemRes, expiryRes, trxRes, recapRes, forecastRes] =
+          await Promise.all([
+            inventoryApi.getItems(),
+            inventoryApi.getExpiryReport(),
+            api.transactionApi?.getTransactions?.().catch(() => null),
+            api.transactionApi?.getRecaps?.().catch(() => null),
+            api.forecastApi?.getTodayForecast?.().catch(() => null),
+          ]);
+
+        // 1. Proses Data Keuangan & Transaksi (Server -> fallback localStorage)
+        const serverTransactions =
+          trxRes?.transactions ??
+          trxRes?.data ??
+          (Array.isArray(trxRes) ? trxRes : null);
+        const allTransactions = serverTransactions ?? readLocalTransactions();
+
+        const todayPay = summarizeTransactions(allTransactions, todayStr);
+        const yesterdayPay = summarizeTransactions(
+          allTransactions,
+          yesterdayStr,
+        );
+        const todayTotal = todayPay.cash + todayPay.qris;
+        const yesterdayTotal = yesterdayPay.cash + yesterdayPay.qris;
+
+        const omzetGrowth =
+          yesterdayTotal > 0
+            ? Math.round(((todayTotal - yesterdayTotal) / yesterdayTotal) * 100)
+            : null;
+
+        // 2. Proses Riwayat Rekap Tutup Kasir (Server -> fallback localStorage)
+        const serverRecaps =
+          recapRes?.recaps ??
+          recapRes?.data ??
+          (Array.isArray(recapRes) ? recapRes : null);
+
+        // 3. Proses Target Peramalan Harian (Server -> fallback localStorage)
+        const serverTarget =
+          Number(
+            forecastRes?.forecast?.demandGram ??
+              forecastRes?.prediction?.demandGram ??
+              forecastRes?.demandGram,
+          ) || 0;
+
+        if (active) {
+          setPaymentSummary(todayPay);
+          setOmzetGrowthPercent(omzetGrowth);
+          if (serverRecaps) setRawRecaps(serverRecaps);
+          if (serverTarget > 0) setTargetSoldGram(serverTarget);
+        }
+
+        // 4. Proses Stok & Penjualan Gram Cincau dari Server
         const cincau = itemRes.inventoryItems.find((item) =>
           item.name.toLowerCase().includes("cincau"),
         );
@@ -235,11 +336,6 @@ export default function Ringkasan() {
           inventoryItemId: cincau.id,
           limit: 200,
         });
-
-        const todayStr = getLocalDateStr();
-        const yesterdayDate = new Date();
-        yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-        const yesterdayStr = getLocalDateStr(yesterdayDate);
 
         const stockReport = expiryRes.items.find(
           (item) => item.inventoryItemId === cincau.id,
@@ -263,25 +359,17 @@ export default function Ringkasan() {
         }
 
         let soldToday = 0;
-        let soldYesterday = 0;
         for (const mov of movementRes.movements) {
           if (mov.type !== "SALE") continue;
           const movDate = getLocalDateStr(new Date(mov.createdAt));
           const qty = Math.round(Math.abs(Number(mov.quantity)) * multiplier);
           if (movDate === todayStr) soldToday += qty;
-          else if (movDate === yesterdayStr) soldYesterday += qty;
         }
-
-        const growth =
-          soldYesterday > 0
-            ? Math.round(((soldToday - soldYesterday) / soldYesterday) * 100)
-            : null;
 
         if (active) {
           setTotalActiveGram(activeGr);
           setYesterdayStockGram(yesterdayGr);
           setTotalSoldGram(soldToday);
-          setGrowthPercent(growth);
         }
       } catch (error) {
         if (active) {
@@ -301,8 +389,8 @@ export default function Ringkasan() {
   }, []);
 
   const rekapUangList = useMemo(
-    () => readRekapList(paymentSummary),
-    [paymentSummary],
+    () => normalizeRekapItems(rawRecaps, paymentSummary),
+    [rawRecaps, paymentSummary],
   );
 
   const totalOmzet = paymentSummary.cash + paymentSummary.qris;
@@ -377,18 +465,18 @@ export default function Ringkasan() {
           valueColor="text-brand-primary"
           icon={<LuWallet className="w-4 h-4" />}
         >
-          {growthPercent !== null ? (
+          {omzetGrowthPercent !== null ? (
             <div className="flex items-center gap-2">
               <span
                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
-                  growthPercent >= 0
+                  omzetGrowthPercent >= 0
                     ? "bg-badge-tunai-bg text-badge-tunai-text"
                     : "bg-danger-primary/10 text-danger-primary"
                 }`}
               >
-                {growthPercent >= 0
-                  ? `+${growthPercent}%`
-                  : `${growthPercent}%`}
+                {omzetGrowthPercent >= 0
+                  ? `+${omzetGrowthPercent}%`
+                  : `${omzetGrowthPercent}%`}
               </span>
               <span className="text-xs text-slate-500">vs kemarin</span>
             </div>
@@ -456,9 +544,7 @@ export default function Ringkasan() {
           <KartuPembayaran
             title="Pembayaran Tunai"
             amount={formatRupiah(paymentSummary.cash)}
-            count={Math.round(
-              paymentSummary.transactionCount * (cashPercent / 100),
-            )}
+            count={paymentSummary.cashCount}
             percentage={cashPercent}
             description="Tersimpan di laci kasir"
             icon={<LuBanknote className="w-4 h-4" />}
@@ -468,10 +554,7 @@ export default function Ringkasan() {
           <KartuPembayaran
             title="Pembayaran QRIS"
             amount={formatRupiah(paymentSummary.qris)}
-            count={
-              paymentSummary.transactionCount -
-              Math.round(paymentSummary.transactionCount * (cashPercent / 100))
-            }
+            count={paymentSummary.qrisCount}
             percentage={qrisPercent}
             amountColor="text-badge-qris-text"
             description="Masuk rekening usaha"

@@ -8,6 +8,18 @@ import { useToast } from "./hooks/useToast";
 import { ApiError, authApi } from "./services/api";
 
 const ADVANCED_MODE_KEY = "capcinku.advanced-mode.v1";
+let pendingRefreshPromise = null;
+
+function restoreSessionOnce() {
+  if (!pendingRefreshPromise) {
+    pendingRefreshPromise = authApi.refresh().finally(() => {
+      setTimeout(() => {
+        pendingRefreshPromise = null;
+      }, 100);
+    });
+  }
+  return pendingRefreshPromise;
+}
 
 function readStoredAdvancedMode(fallback = false) {
   try {
@@ -37,8 +49,8 @@ function CapcinkuShell() {
 
   useEffect(() => {
     let active = true;
-    authApi
-      .refresh()
+
+    restoreSessionOnce()
       .then((user) => {
         if (active) applyUserSession(user);
       })
@@ -77,9 +89,12 @@ function CapcinkuShell() {
       const loginEmail = (identifier || email || "").trim().toLowerCase();
       const user = await authApi.login(loginEmail, password);
       applyUserSession(user);
-      navigate(user.role === "karyawan" ? "/karyawan/kasir" : "/admin/stok", {
-        replace: true,
-      });
+      navigate(
+        user.role === "karyawan" ? "/karyawan/kasir" : "/admin/ringkasan",
+        {
+          replace: true,
+        },
+      );
     } catch (error) {
       setAuthError(error?.message || "Email atau password salah.");
       throw error;
@@ -87,6 +102,7 @@ function CapcinkuShell() {
   };
 
   const handleLogout = async () => {
+    pendingRefreshPromise = null;
     setCurrentUser(null);
     navigate("/", { replace: true });
     try {
