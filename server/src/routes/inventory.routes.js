@@ -11,7 +11,9 @@ import {
   discardBatchSchema,
   idParams,
   listMovementsSchema,
+  listWasteSchema,
   restockSchema,
+  restoreWasteSchema,
   updateInventoryItemSchema,
   updateProductSchema,
 } from '../validations/inventory.validation.js'
@@ -330,6 +332,91 @@ function createInventoryRouter(options = {}) {
     validate(discardBatchSchema),
     controller.discardBatch,
   )
+
+  /**
+   * @openapi
+   * /api/inventory/waste:
+   *   get:
+   *     summary: Melihat daftar stok dibuang yang masih dalam masa retensi 30 hari
+   *     tags: [Inventaris]
+   *     security: [{ bearerAuth: [] }]
+   *     parameters:
+   *       - in: query
+   *         name: inventoryItemId
+   *         schema: { type: integer, minimum: 1 }
+   *       - in: query
+   *         name: includeRestored
+   *         schema: { type: boolean, default: false }
+   *       - in: query
+   *         name: limit
+   *         schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+   *     responses:
+   *       200:
+   *         description: Daftar catatan pembuangan stok yang dapat dipulihkan
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/WasteListResponseDTO'
+   */
+  router.get(
+    '/waste',
+    ...protect,
+    validate(listWasteSchema, 'query'),
+    controller.listWaste,
+  )
+
+  /**
+   * @openapi
+   * /api/inventory/waste/{movementId}/restore:
+   *   post:
+   *     summary: Memulihkan stok yang sebelumnya dibuang ke saldo inventaris
+   *     tags: [Inventaris]
+   *     security: [{ bearerAuth: [] }]
+   *     parameters:
+   *       - in: path
+   *         name: movementId
+   *         required: true
+   *         schema: { type: integer, minimum: 1 }
+   *     requestBody:
+   *       required: false
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/RestoreWasteRequestDTO'
+   *     responses:
+   *       200:
+   *         description: Stok berhasil dipulihkan dan mutasi penyesuaian dicatat
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/RestoreWasteResponseDTO'
+   *       404: { description: Catatan pembuangan stok tidak ditemukan }
+   *       409: { description: Catatan sudah dipulihkan atau melewati batas 30 hari }
+   */
+  router.post(
+    '/waste/:movementId/restore',
+    ...protect,
+    validate(idParams('movementId'), 'params'),
+    validate(restoreWasteSchema),
+    controller.restoreWaste,
+  )
+
+  /**
+   * @openapi
+   * /api/inventory/waste/expired:
+   *   delete:
+   *     summary: Menghapus permanen (purge) catatan pembuangan yang lebih dari 30 hari
+   *     tags: [Inventaris]
+   *     security: [{ bearerAuth: [] }]
+   *     responses:
+   *       200:
+   *         description: Jumlah catatan kedaluwarsa yang dibersihkan
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/PurgeWasteResponseDTO'
+   */
+  router.delete('/waste/expired', ...protect, controller.purgeExpiredWaste)
 
   return router
 }

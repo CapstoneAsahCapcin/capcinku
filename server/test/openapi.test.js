@@ -15,6 +15,7 @@ test('exposes API endpoints in the OpenAPI document', async (t) => {
 
   assert.equal(response.status, 200)
   assert.ok(specification.paths['/api/auth/register']?.post)
+  assert.ok(specification.paths['/api/auth/register-admin']?.post)
   assert.ok(specification.paths['/api/auth/login']?.post)
   assert.ok(specification.paths['/api/auth/login-admin']?.post)
   assert.ok(specification.paths['/api/auth/forgot-password']?.post)
@@ -22,12 +23,23 @@ test('exposes API endpoints in the OpenAPI document', async (t) => {
   assert.ok(specification.paths['/api/auth/logout']?.post)
   assert.ok(specification.paths['/api/auth/change-password']?.put)
   assert.ok(specification.paths['/api/auth/me']?.get)
+  assert.ok(specification.paths['/api/auth/me']?.patch)
+  assert.ok(specification.paths['/api/users']?.get)
+  assert.ok(specification.paths['/api/users']?.post)
+  assert.ok(specification.paths['/api/users/{userId}']?.patch)
+  assert.ok(specification.paths['/api/users/{userId}']?.delete)
   assert.ok(specification.paths['/api/transactions']?.post)
+  assert.ok(specification.paths['/api/transactions']?.get)
+  assert.ok(specification.paths['/api/transactions/recaps']?.get)
   assert.ok(specification.paths['/api/transactions/{transactionId}/recap']?.post)
+  assert.ok(specification.paths['/api/transactions/{transactionId}/recap']?.get)
   assert.ok(specification.paths['/api/inventory/products']?.post)
   assert.ok(specification.paths['/api/inventory/items/{inventoryItemId}/restocks']?.post)
   assert.ok(specification.paths['/api/inventory/expiry']?.get)
   assert.ok(specification.paths['/api/inventory/movements']?.get)
+  assert.ok(specification.paths['/api/inventory/waste']?.get)
+  assert.ok(specification.paths['/api/inventory/waste/{movementId}/restore']?.post)
+  assert.ok(specification.paths['/api/inventory/waste/expired']?.delete)
   assert.ok(specification.components.securitySchemes.refreshCookie)
 
   const { schemas } = specification.components
@@ -291,6 +303,42 @@ test('exposes API endpoints in the OpenAPI document', async (t) => {
     specification.paths['/api/auth/change-password'].put.responses['404']
       .description,
     'Akun pegawai dengan userId tersebut tidak ditemukan.',
+  )
+  assert.deepEqual(schemas.CreateProductRequestDTO.properties.size.enum, [
+    'SMALL',
+    'MEDIUM',
+    'LARGE',
+  ])
+  assert.equal(schemas.ProductDTO.properties.size.nullable, true)
+  assert.equal(
+    specification.paths['/api/auth/register-admin'].post.responses['201'].content[
+      'application/json'
+    ].schema.$ref,
+    '#/components/schemas/AuthSession',
+  )
+  assert.equal(
+    specification.paths['/api/auth/me'].patch.requestBody.content[
+      'application/json'
+    ].schema.$ref,
+    '#/components/schemas/UpdateProfileRequest',
+  )
+  assert.equal(
+    specification.paths['/api/users'].get.responses['200'].content[
+      'application/json'
+    ].schema.$ref,
+    '#/components/schemas/AdminUserListResponseDTO',
+  )
+  assert.equal(
+    specification.paths['/api/transactions/recaps'].get.responses['200'].content[
+      'application/json'
+    ].schema.$ref,
+    '#/components/schemas/TransactionRecapListResponseDTO',
+  )
+  assert.equal(
+    specification.paths['/api/inventory/waste'].get.responses['200'].content[
+      'application/json'
+    ].schema.$ref,
+    '#/components/schemas/WasteListResponseDTO',
   )
   assert.deepEqual(
     specification.paths['/api/auth/change-password'].put.security,

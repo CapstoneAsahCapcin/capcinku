@@ -99,36 +99,40 @@ function createAuthService({ getDb, getAccessSecret, getRefreshSecret }) {
     return new AppError('Invalid or expired refresh token', 401)
   }
 
-  return {
-    async register({ name, email, password }) {
-      const secrets = getAuthSecrets()
-      if (await findByEmail(email)) {
-        throw new AppError('An account with this email already exists', 409)
+  async function registerWithRole({ name, email, password }, role) {
+    const secrets = getAuthSecrets()
+    if (await findByEmail(email)) {
+      throw new AppError('An account with this email already exists', 409)
+    }
+
+    const passwordHash = await hashPassword(password)
+    const db = await getDb()
+
+    return db.transaction(async (tx) => {
+      let user
+      try {
+        user = await tx.orm.public.User.create({
+          email,
+          password: passwordHash,
+          name: name ?? null,
+          role,
+          isActive: true,
+        })
+      } catch (error) {
+        if (await findByEmail(email)) {
+          throw new AppError('An account with this email already exists', 409)
+        }
+        throw error
       }
 
-      const passwordHash = await hashPassword(password)
-      const db = await getDb()
+      return createSession(user, tx, secrets)
+    })
+  }
 
-      return db.transaction(async (tx) => {
-        let user
-        try {
-          user = await tx.orm.public.User.create({
-            email,
-            password: passwordHash,
-            name: name ?? null,
-            role: 'USER',
-            isActive: true,
-          })
-        } catch (error) {
-          if (await findByEmail(email)) {
-            throw new AppError('An account with this email already exists', 409)
-          }
-          throw error
-        }
+  return {
+    register: (payload) => registerWithRole(payload, 'USER'),
 
-        return createSession(user, tx, secrets)
-      })
-    },
+    registerAdmin: (payload) => registerWithRole(payload, 'ADMIN'),
 
     login: (credentials) => loginWithRole(credentials, 'USER'),
 
@@ -243,6 +247,38 @@ function createAuthService({ getDb, getAccessSecret, getRefreshSecret }) {
         message:
           'If an account exists for this email, reset instructions will be sent when email delivery is configured.',
       }
+    },
+
+    async updateProfile(userId, { name, email }) {
+      const db = await getDb()
+
+      return db.transaction(async (tx) => {
+        const user = await tx.orm.public.User
+          .where({ id: userId })
+          .forNoKeyUpdate()
+          .first()
+
+        if (!user || !user.isActive) {
+          throw new AppError('User account not found', 404)
+        }
+
+        if (email !== undefined && email !== user.email) {
+          const existing = await tx.orm.public.User.where({ email }).first()
+          if (existing && existing.id !== userId) {
+            throw new AppError('An account with this email already exists', 409)
+          }
+        }
+
+        const changes = {}
+        if (name !== undefined) changes.name = name
+        if (email !== undefined) changes.email = email
+
+        await tx.orm.public.User.where({ id: userId }).update(changes)
+        const updatedUser = await tx.orm.public.User
+          .where({ id: userId })
+          .first()
+        return publicUser(updatedUser)
+      })
     },
   }
 }

@@ -39,6 +39,19 @@ function centsToString(cents) {
   return `${whole}.${fraction}`
 }
 
+function isWithinDateRange(createdAt, startDate, endDate) {
+  const timestamp = new Date(createdAt).getTime()
+  if (startDate && timestamp < new Date(startDate).getTime()) return false
+  if (endDate) {
+    const end = new Date(endDate)
+    if (endDate.length <= 10) {
+      end.setUTCHours(23, 59, 59, 999)
+    }
+    if (timestamp > end.getTime()) return false
+  }
+  return true
+}
+
 function createTransactionService({ getDb }) {
   return {
     async createTransaction({ userId, items, amountPaid, paymentMethod }) {
@@ -325,6 +338,126 @@ function createTransactionService({ getDb }) {
           note: recap.note ?? null,
         })
       })
+    },
+
+    async listTransactions({
+      actorRole,
+      actorUserId,
+      userId,
+      paymentMethod,
+      startDate,
+      endDate,
+      limit = 50,
+    } = {}) {
+      const db = await getDb()
+      let query = db.orm.public.Transaction
+      const targetUserId = actorRole === 'admin' ? userId : actorUserId
+      if (targetUserId !== undefined) {
+        query = query.where({ userId: targetUserId })
+      }
+      if (paymentMethod !== undefined) {
+        query = query.where({ paymentMethod })
+      }
+
+      const rows = await query
+        .orderBy((transaction) => transaction.createdAt.desc())
+        .all()
+
+      const filtered = rows
+        .filter((tx) => isWithinDateRange(tx.createdAt, startDate, endDate))
+        .slice(0, limit)
+
+      return Promise.all(
+        filtered.map(async (tx) => {
+          const details = await db.orm.public.TransactionDetail
+            .where({ transactionId: tx.id })
+            .all()
+          const recap = await db.orm.public.DailyTransactionRecap
+            .where({ transactionId: tx.id })
+            .first()
+          return { ...tx, details, recap: recap || null }
+        }),
+      )
+    },
+
+    async listTransactionRecaps({
+      actorRole,
+      actorUserId,
+      userId,
+      startDate,
+      endDate,
+      limit = 50,
+    } = {}) {
+      const db = await getDb()
+      let query = db.orm.public.DailyTransactionRecap
+      const targetUserId = actorRole === 'admin' ? userId : actorUserId
+      if (targetUserId !== undefined) {
+        query = query.where({ userId: targetUserId })
+      }
+
+      const rows = await query
+        .orderBy((recap) => recap.createdAt.desc())
+        .all()
+
+      const filtered = rows
+        .filter((recap) => isWithinDateRange(recap.createdAt, startDate, endDate))
+        .slice(0, limit)
+
+      let totalActualCashCents = 0n
+      let totalActualCashlessCents = 0n
+      let totalSalesCents = 0n
+      let totalRecordedCashCents = 0n
+      let totalRecordedCashlessCents = 0n
+      let totalCincauSold = { units: 0n, scale: 0 }
+
+      const recaps = await Promise.all(
+        filtered.map(async (recap) => {
+          totalActualCashCents += toMoneyCents(recap.actualMoneyInCash)
+          totalActualCashlessCents += toMoneyCents(recap.actualMoneyInCashless)
+          totalSalesCents += toMoneyCents(recap.totalSales)
+          totalRecordedCashCents += toMoneyCents(recap.recordedCashPayment)
+          totalRecordedCashlessCents += toMoneyCents(recap.recordedCashlessPayment)
+          totalCincauSold = addDecimals(
+            totalCincauSold,
+            parseDecimal(recap.totalCincauSold),
+          )
+
+          const transaction = await db.orm.public.Transaction
+            .where({ id: recap.transactionId })
+            .first()
+          return { ...recap, transaction: transaction || null }
+        }),
+      )
+
+      return {
+        recaps,
+        summary: {
+          count: recaps.length,
+          totalActualCash: centsToString(totalActualCashCents),
+          totalActualCashless: centsToString(totalActualCashlessCents),
+          totalSales: centsToString(totalSalesCents),
+          totalRecordedCash: centsToString(totalRecordedCashCents),
+          totalRecordedCashless: centsToString(totalRecordedCashlessCents),
+          totalCincauSold: decimalToString(totalCincauSold),
+        },
+      }
+    },
+
+    async getTransactionRecap({ transactionId, actorRole, actorUserId }) {
+      const db = await getDb()
+      const recap = await db.orm.public.DailyTransactionRecap
+        .where({ transactionId })
+        .first()
+
+      if (!recap || (actorRole !== 'admin' && recap.userId !== actorUserId)) {
+        throw new AppError('Transaction recap not found', 404)
+      }
+
+      const transaction = await db.orm.public.Transaction
+        .where({ id: transactionId })
+        .first()
+
+      return { ...recap, transaction: transaction || null }
     },
   }
 }

@@ -9,6 +9,8 @@ import {
   createTransactionSchema,
   transactionIdParamsSchema,
   createTransactionRecapSchema,
+  listTransactionsQuerySchema,
+  listRecapsQuerySchema,
 } from '../validations/transaction.validation.js'
 
 let prismaDbPromise
@@ -98,6 +100,118 @@ function createTransactionRouter(options = {}) {
     authorize([ROLES.USER]),
     validate(createTransactionSchema),
     controller.createTransaction,
+  )
+
+  /**
+   * @openapi
+   * /api/transactions:
+   *   get:
+   *     summary: Melihat daftar transaksi penjualan
+   *     tags: [Transaksi]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: query
+   *         name: userId
+   *         schema: { type: integer, minimum: 1 }
+   *       - in: query
+   *         name: paymentMethod
+   *         schema: { type: string, enum: [CASH, CASHLESS] }
+   *       - in: query
+   *         name: startDate
+   *         schema: { type: string, format: date }
+   *       - in: query
+   *         name: endDate
+   *         schema: { type: string, format: date }
+   *       - in: query
+   *         name: limit
+   *         schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+   *     responses:
+   *       200:
+   *         description: Daftar transaksi beserta detail dan rekapnya.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/TransactionListResponseDTO'
+   */
+  router.get(
+    '/',
+    authenticate(authenticateToken),
+    authorize([ROLES.USER, ROLES.ADMIN]),
+    validate(listTransactionsQuerySchema, 'query'),
+    controller.listTransactions,
+  )
+
+  /**
+   * @openapi
+   * /api/transactions/recaps:
+   *   get:
+   *     summary: Melihat hasil rekap transaksi penjualan beserta ringkasannya
+   *     tags: [Transaksi]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: query
+   *         name: userId
+   *         schema: { type: integer, minimum: 1 }
+   *       - in: query
+   *         name: startDate
+   *         schema: { type: string, format: date }
+   *       - in: query
+   *         name: endDate
+   *         schema: { type: string, format: date }
+   *       - in: query
+   *         name: limit
+   *         schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+   *     responses:
+   *       200:
+   *         description: Daftar rekap transaksi dan total ringkasan penjualan.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/TransactionRecapListResponseDTO'
+   */
+  router.get(
+    '/recaps',
+    authenticate(authenticateToken),
+    authorize([ROLES.USER, ROLES.ADMIN]),
+    validate(listRecapsQuerySchema, 'query'),
+    controller.listTransactionRecaps,
+  )
+
+  /**
+   * @openapi
+   * /api/transactions/{transactionId}/recap:
+   *   get:
+   *     summary: Melihat detail rekap untuk satu transaksi
+   *     tags: [Transaksi]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: path
+   *         name: transactionId
+   *         required: true
+   *         schema: { type: integer, minimum: 1 }
+   *     responses:
+   *       200:
+   *         description: Detail rekap transaksi.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/CreateTransactionRecapResponseDTO'
+   *       404:
+   *         description: Rekap transaksi tidak ditemukan.
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   */
+  router.get(
+    '/:transactionId/recap',
+    authenticate(authenticateToken),
+    authorize([ROLES.USER, ROLES.ADMIN]),
+    validate(transactionIdParamsSchema, 'params'),
+    controller.getTransactionRecap,
   )
 
   /**

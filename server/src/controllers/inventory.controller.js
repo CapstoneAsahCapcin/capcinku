@@ -63,6 +63,25 @@ function createInventoryController(inventoryService) {
       })
       return res.status(201).json({ movement })
     },
+
+    listWaste: async (req, res) => {
+      const waste = await inventoryService.listWaste(req.query)
+      return res.status(200).json({ waste })
+    },
+
+    restoreWaste: async (req, res) => {
+      const result = await inventoryService.restoreWaste({
+        ...req.body,
+        movementId: req.params.movementId,
+        userId: req.user.id,
+      })
+      return res.status(200).json(result)
+    },
+
+    purgeExpiredWaste: async (_req, res) => {
+      const result = await inventoryService.purgeExpiredWaste()
+      return res.status(200).json(result)
+    },
   }
 }
 

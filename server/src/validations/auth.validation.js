@@ -28,9 +28,17 @@ const changeUserPasswordSchema = Joi.object({
   newPassword: password.required(),
 })
 
+const updateProfileSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(100).allow(null),
+  email,
+})
+  .min(1)
+  .required()
+
 export {
   registerSchema,
   loginSchema,
   forgotPasswordSchema,
   changeUserPasswordSchema,
+  updateProfileSchema,
 }

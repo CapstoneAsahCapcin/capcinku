@@ -291,3 +291,87 @@ test('inventory endpoints are restricted to admins and recipe updates roll back'
   assert.equal(invalidProduct.status, 404)
   assert.equal(adminApi.records.products.length, 0)
 })
+
+test('supports product sizes and 30-day waste restore and purge', async (t) => {
+  const api = createTestApi()
+  await api.ready
+  t.after(() => new Promise((resolve) => api.server.close(resolve)))
+
+  const itemResponse = await inventoryRequest(api, '/items', {
+    method: 'POST',
+    body: { name: 'Cincau Hitam', unit: 'gram', shelfLifeDays: 7 },
+  })
+  assert.equal(itemResponse.status, 201)
+  const item = (await itemResponse.json()).inventoryItem
+
+  const productResponse = await inventoryRequest(api, '/products', {
+    method: 'POST',
+    body: {
+      name: 'Es Cincau Gula Aren',
+      size: 'LARGE',
+      price: 15000,
+      recipes: [{ inventoryItemId: item.id, quantity: 100 }],
+    },
+  })
+  assert.equal(productResponse.status, 201)
+  assert.equal((await productResponse.json()).product.size, 'LARGE')
+
+  const restockResponse = await inventoryRequest(api, `/items/${item.id}/restocks`, {
+    method: 'POST',
+    body: { quantity: 500 },
+  })
+  assert.equal(restockResponse.status, 201)
+  const batch = (await restockResponse.json()).batch
+
+  const wasteResponse = await inventoryRequest(api, `/batches/${batch.id}/waste`, {
+    method: 'POST',
+    body: { quantity: 150, notes: 'Salah buang' },
+  })
+  assert.equal(wasteResponse.status, 201)
+  const wasteMovement = (await wasteResponse.json()).movement
+  assert.equal(api.records.inventoryItems[0].stock, '350')
+
+  const listWasteResponse = await inventoryRequest(api, '/waste')
+  assert.equal(listWasteResponse.status, 200)
+  const wasteList = (await listWasteResponse.json()).waste
+  assert.equal(wasteList.length, 1)
+  assert.equal(wasteList[0].canRestore, true)
+
+  const restoreResponse = await inventoryRequest(
+    api,
+    `/waste/${wasteMovement.id}/restore`,
+    { method: 'POST', body: { notes: 'Dipulihkan kembali' } },
+  )
+  assert.equal(restoreResponse.status, 200)
+  assert.equal(api.records.inventoryItems[0].stock, '500')
+  assert.equal(api.records.inventoryBatches[0].quantityRemaining, '500')
+
+  // Simulate an old waste movement past 30 days
+  const oldDate = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString()
+  api.records.stockMovements.push({
+    id: 99,
+    inventoryItemId: item.id,
+    inventoryBatchId: batch.id,
+    userId: 1,
+    type: 'WASTE',
+    quantity: '-50',
+    stockBefore: '500',
+    stockAfter: '450',
+    notes: 'Expired waste',
+    restoredAt: null,
+    purgedAt: null,
+    createdAt: oldDate,
+  })
+
+  const expiredRestore = await inventoryRequest(api, '/waste/99/restore', {
+    method: 'POST',
+    body: {},
+  })
+  assert.equal(expiredRestore.status, 409)
+
+  const purgeResponse = await inventoryRequest(api, '/waste/expired', {
+    method: 'DELETE',
+  })
+  assert.equal(purgeResponse.status, 200)
+  assert.equal((await purgeResponse.json()).purgedCount, 1)
+})

@@ -9,6 +9,7 @@ import swaggerJsdoc from 'swagger-jsdoc'
 import createAuthRouter from './src/routes/auth.routes.js'
 import createTransactionRouter from './src/routes/transaction.routes.js'
 import createInventoryRouter from './src/routes/inventory.routes.js'
+import createUserRouter from './src/routes/user.routes.js'
 import errorHandler from './src/middlewares/errorHandler.js'
 import configureOpenApiDoc from './src/config/openApi.js'
 
@@ -25,6 +26,7 @@ app.use(express.json())
 app.use('/api/auth', createAuthRouter())
 app.use('/api/transactions', createTransactionRouter())
 app.use('/api/inventory', createInventoryRouter())
+app.use('/api/users', createUserRouter())
 
 const options = configureOpenApiDoc()
 
