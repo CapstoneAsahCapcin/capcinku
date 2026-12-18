@@ -174,9 +174,17 @@ export default function Kasir() {
         const now = new Date();
         const todayStr = getLocalTodayStr();
 
-        const prev = JSON.parse(
-          localStorage.getItem(SHIFT_TRX_KEY) || "[]",
-        ).filter((trx) => trx.date === todayStr);
+        let prev = [];
+        try {
+          const parsed = JSON.parse(
+            localStorage.getItem(SHIFT_TRX_KEY) || "[]",
+          );
+          prev = Array.isArray(parsed)
+            ? parsed.filter((trx) => trx.date === todayStr)
+            : [];
+        } catch {
+          prev = [];
+        }
 
         const newRecord = {
           id: response.transaction.id,
@@ -205,6 +213,7 @@ export default function Kasir() {
           SHIFT_TRX_KEY,
           JSON.stringify([newRecord, ...prev]),
         );
+        window.dispatchEvent(new Event("storage"));
       }
 
       setCart([]);
