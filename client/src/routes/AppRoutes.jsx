@@ -25,15 +25,10 @@ export default function AppRoutes({ currentUser, advancedMode = false }) {
           )
         }
       >
-        <Route index element={<Navigate to="stok" replace />} />
+        <Route index element={<Navigate to="ringkasan" replace />} />
         <Route path="ringkasan" element={<Ringkasan />} />
         <Route path="stok" element={<Stok />} />
-        <Route
-          path="peramalan"
-          element={
-            advancedMode ? <Peramalan /> : <Navigate to={homePath} replace />
-          }
-        />
+        <Route path="peramalan" element={<Peramalan />} />
         <Route
           path="kelola-akun"
           element={<KelolaAkun currentUser={currentUser} />}
