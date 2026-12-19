@@ -93,6 +93,55 @@ const formatGram = (amount) =>
 const formatDateShort = (dateStr) =>
   dateStr ? String(dateStr).slice(0, 10) : "-";
 
+function parseInsight(raw) {
+  let insight = raw ?? null;
+  if (typeof insight === "string") {
+    const trimmed = insight.trim();
+    if (!trimmed) return null;
+    try {
+      insight = JSON.parse(trimmed);
+    } catch {
+      return { overall_summary: trimmed };
+    }
+  }
+  if (!insight || typeof insight !== "object") return null;
+
+  const hasContent =
+    Boolean(insight.overall_summary) ||
+    (Array.isArray(insight.daily_insights) &&
+      insight.daily_insights.length > 0) ||
+    Boolean(insight.horizon_interpretation) ||
+    Boolean(insight.data_quality_note) ||
+    Boolean(insight.owner_context);
+
+  return hasContent ? insight : null;
+}
+
+function mapRecapToResult(recap) {
+  if (!recap) return null;
+  const insight = parseInsight(
+    recap.insight_ai ?? recap.insightAi ?? recap.insight,
+  );
+
+  return {
+    forecast: {
+      tanggal: recap.tanggal ? String(recap.tanggal).slice(0, 10) : "",
+      is_academic_holiday: recap.is_academic_holiday ? 1 : 0,
+      cuaca_prediksi: recap.cuaca_prediksi || null,
+      sumber_cuaca: recap.sumber_cuaca || "tersimpan",
+      is_hujan: Boolean(recap.is_hujan),
+      bmkg_tp_sum_mm: Number(recap.bmkg_tp_sum_mm) || 0,
+      predicted_cincau_grams_raw: Number(
+        recap.predicted_grams_raw ?? recap.predicted_grams_rounded ?? 0,
+      ),
+      predicted_cincau_grams_rounded: Number(
+        recap.predicted_grams_rounded ?? 0,
+      ),
+    },
+    insight,
+  };
+}
+
 function Opsi({ label, value, onChange, options }) {
   return (
     <div className="space-y-2">
@@ -152,6 +201,33 @@ export default function Peramalan() {
       const nextRecaps = Array.isArray(res?.data) ? res.data : [];
       setRecaps(nextRecaps);
       writeJson(RECAPS_KEY, nextRecaps);
+
+      if (nextRecaps.length > 0) {
+        setForecastState((prev) => {
+          if (prev.result?.forecast && prev.result?.insight) return prev;
+          const targetDate = prev.tanggal || getLocalTomorrowStr();
+          const hasInsight = (r) =>
+            Boolean(parseInsight(r?.insight_ai ?? r?.insightAi ?? r?.insight));
+          const matched =
+            nextRecaps.find(
+              (r) => formatDateShort(r.tanggal) === targetDate && hasInsight(r),
+            ) ||
+            nextRecaps.find(hasInsight) ||
+            nextRecaps.find((r) => formatDateShort(r.tanggal) === targetDate) ||
+            nextRecaps[0];
+          const mapped = mapRecapToResult(matched);
+          if (!mapped) return prev;
+          if (prev.result?.forecast && !mapped.insight) return prev;
+
+          const next = {
+            tanggal: mapped.forecast.tanggal || targetDate,
+            isAcademicHoliday: mapped.forecast.is_academic_holiday,
+            result: mapped,
+          };
+          writeJson(FORECAST_KEY, next);
+          return next;
+        });
+      }
     } catch (error) {
       if (!silent) {
         setRecapError(error?.message || "Gagal memuat rekap prediksi.");
@@ -289,7 +365,7 @@ export default function Peramalan() {
             Number(f.predicted_cincau_grams_rounded ?? 0),
           ),
           insight_ai: data?.insight || null,
-          feedback: latestFeedback?.note || null,
+          feedback: null,
         });
       }
 
@@ -341,7 +417,6 @@ export default function Peramalan() {
               <input
                 id="forecast-date"
                 type="date"
-                min={tomorrowStr}
                 value={tanggal || tomorrowStr}
                 onChange={(e) =>
                   setForecastState((prev) => {
@@ -444,8 +519,8 @@ export default function Peramalan() {
             </p>
             {insight.daily_insights?.length > 0 && (
               <div className="space-y-2 pt-1">
-                {insight.daily_insights.map((item) => (
-                  <p key={item.date}>
+                {insight.daily_insights.map((item, idx) => (
+                  <p key={item.date || idx}>
                     <span className="font-semibold text-slate-900">
                       {item.date}:
                     </span>{" "}
