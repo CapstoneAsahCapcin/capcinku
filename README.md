@@ -3,7 +3,7 @@
 Aplikasi full-stack untuk UMKM **Capcin Asweger** dengan:
 - **Frontend:** React + Vite + Tailwind CSS (`client/`)
 - **Backend:** Express + Joi + Prisma + PostgreSQL (`server/`)
-- **Service Model & GenAI:** Express + ONNX Runtime + BMKG API + Groq API (`model/`)
+- **Service Model & GenAI:** Express + ONNX Runtime + BMKG API + Groq API (`model/`) [README AI](https://github.com/CapstoneAsahCapcin/capcinku/tree/main/model)
 - **Dasbor Analitik:** Streamlit ([capcin-asweger-dashboard-model.streamlit.app](https://capcin-asweger-dashboard-model.streamlit.app/))
 
 ## Menjalankan Secara Lokal
