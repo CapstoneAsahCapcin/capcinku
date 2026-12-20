@@ -1,6 +1,6 @@
 # Dokumentasi Pengujian Katalon – Capcinku
 
-Dokumen ini menjelaskan cara menjalankan pengujian fungsional aplikasi **Capcinku** menggunakan **Katalon Studio**. Pengujian dilakukan melalui antarmuka aplikasi di browser untuk memeriksa alur transaksi, penambahan stok, validasi input, dan pembaruan informasi pada dashboard admin. Laporan pengujian terbaru terdapat pada [Laporan HTML Pengujian Terbaru](https://github.com/CapstoneAsahCapcin/capcinku/blob/main/client/test/capcinku/Reports/20261220_155632/Capcinku%20tes/20261220_155633/20261220_155633.html)
+Dokumen ini menjelaskan cara menjalankan pengujian fungsional aplikasi **Capcinku** menggunakan **Katalon Studio**. Pengujian dilakukan melalui antarmuka aplikasi di browser untuk memeriksa alur transaksi, penambahan stok, validasi input, dan pembaruan informasi pada dashboard admin. Laporan pengujian terbaru terdapat pada [Laporan Pengujian Terbaru](https://github.com/CapstoneAsahCapcin/capcinku/blob/main/client/test/capcinku/Reports/20261220_155632/Capcinku%20tes/20261220_155633/20261220_155633.csv)
 
 > **Cakupan saat ini:** project Katalon memiliki **5 skenario pengujian**. Skenario dapat bertambah atau berubah seiring pengembangan aplikasi.
 
