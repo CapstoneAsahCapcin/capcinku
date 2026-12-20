@@ -1,0 +1,394 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="Capcinku tes" time="91.626" tests="5" passed="5" failures="0" errors="0" incompleted="0" skipped="0">
+   <testsuite name="Capcinku tes" tests="5" passed="5" failures="0" errors="0" incompleted="0" skipped="0" time="91.626" timestamp="2026-12-20T08:56:41.645Z" hostname="lagita - fedora" id="Test Suites/Capcinku tes" status="PASSED">
+      <properties>
+         <property name="deviceName" value=""/>
+         <property name="devicePlatform"/>
+         <property name="logFolder" value="/home/lagita/Katalon Studio/capcinku/Reports/20261220_155632/Capcinku tes/20261220_155633"/>
+         <property name="logFiles" value="/home/lagita/Katalon Studio/capcinku/Reports/20261220_155632/Capcinku tes/20261220_155633/console0.log, /home/lagita/Katalon Studio/capcinku/Reports/20261220_155632/Capcinku tes/20261220_155633/execution0.log"/>
+         <property name="attachments" value="/home/lagita/Katalon Studio/capcinku/Reports/20261220_155632/Capcinku tes/20261220_155633/1797757038730.png"/>
+         <property name="executionBindingVariables" value="[]"/>
+         <property name="hostName" value="lagita - fedora"/>
+         <property name="os" value="Linux 64bit"/>
+         <property name="katalonVersion" value="11.8.0"/>
+         <property name="browser" value="Chrome 159.0.8154.107"/>
+         <property name="userFullName" value="Anugerah Tallenta Agung"/>
+         <property name="hostAddress" value="192.168.1.15"/>
+         <property name="sessionId" value="0dc97d5f5f725818f1ac74f92fb8c6fa"/>
+         <property name="projectName" value="capcinku"/>
+         <property name="seleniumVersion" value="4.46.0"/>
+         <property name="proxyInformation" value="ProxyInformation { proxyOption=NO_PROXY, proxyServerType=HTTP, username=, password=********, proxyServerAddress=, proxyServerPort=0, executionList=&quot;&quot;, isApplyToDesiredCapabilities=true }"/>
+         <property name="platform" value="Linux"/>
+      </properties>
+      <testcase name="Test Cases/Tambah Stok Berhasil" time="37.571" classname="Test Cases/Tambah Stok Berhasil" status="PASSED">
+         <system-out><![CDATA[20-12-2026T15:56:41 - [TEST_CASE][PASSED] - Test Cases/Tambah Stok Berhasil: Test Cases/Tambah Stok Berhasil
+
+20-12-2026T15:56:42 - [TEST_STEP][PASSED] - openBrowser(null): Browser is opened with url: 'null'
+
+20-12-2026T15:56:42 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+20-12-2026T15:56:42 - [MESSAGE][INFO] - User set preference: ['goog:chromeOptions', '{binary=/usr/bin/ungoogled-chromium}']
+
+20-12-2026T15:56:43 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+20-12-2026T15:57:02 - [MESSAGE][PASSED] - Browser is opened with url: 'null'
+
+20-12-2026T15:57:02 - [TEST_STEP][PASSED] - navigateToUrl("https://capstone-project-rho-sandy.vercel.app/"): Navigate to 'https://capstone-project-rho-sandy.vercel.app/' successfully
+
+20-12-2026T15:57:02 - [MESSAGE][PASSED] - Navigate to 'https://capstone-project-rho-sandy.vercel.app/' successfully
+
+20-12-2026T15:57:02 - [TEST_STEP][PASSED] - setText(findTestObject("tambah_stok_berhasil/Page_Capcinku/input_namacontoh.com"), "admin@gmail.com"): Text 'admin@gmail.com' is set on object 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:57:03 - [MESSAGE][PASSED] - Text 'admin@gmail.com' is set on object 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:57:04 - [TEST_STEP][PASSED] - setEncryptedText(findTestObject("tambah_stok_berhasil/Page_Capcinku/input_Masukkan kata sandi"), "hUKwJTbofgPU9eVlw/CnDQ=="): Text ****** has been set on object 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:04 - [MESSAGE][PASSED] - Text ****** has been set on object 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:04 - [TEST_STEP][PASSED] - sendKeys(findTestObject("tambah_stok_berhasil/Page_Capcinku/input_Masukkan kata sandi"), Keys.chord(ENTER)): Keys 'ENTER + ' sent to object: 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:04 - [MESSAGE][PASSED] - Keys 'ENTER + ' sent to object: 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:04 - [TEST_STEP][PASSED] - click(findTestObject("tambah_stok_berhasil/Page_Capcinku/a_Stok  Menu")): Object: 'Object Repository/tambah_stok_berhasil/Page_Capcinku/a_Stok  Menu' is clicked on
+
+20-12-2026T15:57:07 - [MESSAGE][PASSED] - Object: 'Object Repository/tambah_stok_berhasil/Page_Capcinku/a_Stok  Menu' is clicked on
+
+20-12-2026T15:57:07 - [TEST_STEP][PASSED] - click(findTestObject("tambah_stok_berhasil/Page_Capcinku/button_Tambah Stok")): Object: 'Object Repository/tambah_stok_berhasil/Page_Capcinku/button_Tambah Stok' is clicked on
+
+20-12-2026T15:57:07 - [MESSAGE][PASSED] - Object: 'Object Repository/tambah_stok_berhasil/Page_Capcinku/button_Tambah Stok' is clicked on
+
+20-12-2026T15:57:07 - [TEST_STEP][PASSED] - setText(findTestObject("tambah_stok_berhasil/Page_Capcinku/input_Jumlah Cincau Masuk (gr)"), "12"): Text '12' is set on object 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_Jumlah Cincau Masuk (gr)'
+
+20-12-2026T15:57:07 - [MESSAGE][PASSED] - Text '12' is set on object 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_Jumlah Cincau Masuk (gr)'
+
+20-12-2026T15:57:07 - [TEST_STEP][PASSED] - setText(findTestObject("tambah_stok_berhasil/Page_Capcinku/input_Tgl Kedaluwarsa"), "2026-12-29"): Text '2026-12-29' is set on object 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_Tgl Kedaluwarsa'
+
+20-12-2026T15:57:07 - [MESSAGE][PASSED] - Text '2026-12-29' is set on object 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_Tgl Kedaluwarsa'
+
+20-12-2026T15:57:07 - [TEST_STEP][PASSED] - targetDate = "2026-12-29": null
+
+20-12-2026T15:57:08 - [TEST_STEP][PASSED] - js = 
+    const input = document.getElementById('tgl-exp-baru');
+
+    if (!input) {
+        throw new Error('Tanggal kedaluwarsa input tidak ditemukan');
+    }
+
+    const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value'
+    ).set;
+
+    setter.call(input, '$targetDate');
+
+    input.dispatchEvent(
+        new Event('input', { bubbles: true })
+    );
+
+    input.dispatchEvent(
+        new Event('change', { bubbles: true })
+    );
+
+    return input.value;
+: null
+
+20-12-2026T15:57:08 - [TEST_STEP][PASSED] - executeJavaScript(js, null): Execute JavaScript '
+    const input = document.getElementById('tgl-exp-baru');
+
+    if (!input) {
+        throw new Error('Tanggal kedaluwarsa input tidak ditemukan');
+    }
+
+    const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value'
+    ).set;
+
+    setter.call(input, '2026-12-29');
+
+    input.dispatchEvent(
+        new Event('input', { bubbles: true })
+    );
+
+    input.dispatchEvent(
+        new Event('change', { bubbles: true })
+    );
+
+    return input.value;
+' successfully
+
+20-12-2026T15:57:08 - [MESSAGE][PASSED] - Execute JavaScript '
+    const input = document.getElementById('tgl-exp-baru');
+
+    if (!input) {
+        throw new Error('Tanggal kedaluwarsa input tidak ditemukan');
+    }
+
+    const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value'
+    ).set;
+
+    setter.call(input, '2026-12-29');
+
+    input.dispatchEvent(
+        new Event('input', { bubbles: true })
+    );
+
+    input.dispatchEvent(
+        new Event('change', { bubbles: true })
+    );
+
+    return input.value;
+' successfully
+
+20-12-2026T15:57:08 - [TEST_STEP][PASSED] - actualDate = value;", null).toString(): Execute JavaScript 'return document.getElementById('tgl-exp-baru').value;' successfully
+
+20-12-2026T15:57:08 - [MESSAGE][PASSED] - Execute JavaScript 'return document.getElementById('tgl-exp-baru').value;' successfully
+
+20-12-2026T15:57:08 - [TEST_STEP][PASSED] - verifyEqual(actualDate, targetDate): Actual object '2026-12-29' and expected object '2026-12-29' are equal
+
+20-12-2026T15:57:08 - [MESSAGE][PASSED] - Actual object '2026-12-29' and expected object '2026-12-29' are equal
+
+20-12-2026T15:57:08 - [TEST_STEP][PASSED] - setText(findTestObject("tambah_stok_berhasil/Page_Capcinku/input_Contoh_ Produksi pagi _ kiriman supplier"), "tes berhasillll"): Text 'tes berhasillll' is set on object 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_Contoh_ Produksi pagi _ kiriman supplier'
+
+20-12-2026T15:57:08 - [MESSAGE][PASSED] - Text 'tes berhasillll' is set on object 'Object Repository/tambah_stok_berhasil/Page_Capcinku/input_Contoh_ Produksi pagi _ kiriman supplier'
+
+20-12-2026T15:57:08 - [TEST_STEP][PASSED] - click(findTestObject("tambah_stok_berhasil/Page_Capcinku/button_Simpan Stok")): Object: 'Object Repository/tambah_stok_berhasil/Page_Capcinku/button_Simpan Stok' is clicked on
+
+20-12-2026T15:57:08 - [MESSAGE][PASSED] - Object: 'Object Repository/tambah_stok_berhasil/Page_Capcinku/button_Simpan Stok' is clicked on
+
+20-12-2026T15:57:08 - [TEST_STEP][PASSED] - click(findTestObject("tambah_stok_berhasil/Page_Capcinku/svg_w-4 h-4")): Object: 'Object Repository/tambah_stok_berhasil/Page_Capcinku/svg_w-4 h-4' is clicked on
+
+20-12-2026T15:57:18 - [MESSAGE][PASSED] - Object: 'Object Repository/tambah_stok_berhasil/Page_Capcinku/svg_w-4 h-4' is clicked on
+
+20-12-2026T15:57:18 - [TEST_STEP][PASSED] - takeFullPageScreenshot(): Taking screenshot successfully
+
+20-12-2026T15:57:19 - [MESSAGE][INFO] - 0 hidden object(s)
+
+20-12-2026T15:57:19 - [MESSAGE][PASSED] - Taking screenshot successfully
+[[ATTACHMENT|/home/lagita/Katalon Studio/capcinku/Reports/20261220_155632/Capcinku tes/20261220_155633/1797757038730.png]]
+
+20-12-2026T15:57:19 - [TEST_STEP][PASSED] - closeBrowser(): Browser is closed
+
+20-12-2026T15:57:19 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/Tambah Stok Gagal" time="7.216" classname="Test Cases/Tambah Stok Gagal" status="PASSED">
+         <system-out><![CDATA[20-12-2026T15:57:19 - [TEST_CASE][PASSED] - Test Cases/Tambah Stok Gagal: Test Cases/Tambah Stok Gagal
+
+20-12-2026T15:57:19 - [TEST_STEP][PASSED] - openBrowser(null): Browser is opened with url: 'null'
+
+20-12-2026T15:57:19 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+20-12-2026T15:57:19 - [MESSAGE][INFO] - User set preference: ['goog:chromeOptions', '{binary=/usr/bin/ungoogled-chromium}']
+
+20-12-2026T15:57:20 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+20-12-2026T15:57:21 - [MESSAGE][PASSED] - Browser is opened with url: 'null'
+
+20-12-2026T15:57:21 - [TEST_STEP][PASSED] - navigateToUrl("https://capstone-project-rho-sandy.vercel.app/"): Navigate to 'https://capstone-project-rho-sandy.vercel.app/' successfully
+
+20-12-2026T15:57:22 - [MESSAGE][PASSED] - Navigate to 'https://capstone-project-rho-sandy.vercel.app/' successfully
+
+20-12-2026T15:57:22 - [TEST_STEP][PASSED] - setText(findTestObject("tambah_stok_gagal/Page_Capcinku/input_namacontoh.com"), "admin@gmail.com"): Text 'admin@gmail.com' is set on object 'Object Repository/tambah_stok_gagal/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:57:23 - [MESSAGE][PASSED] - Text 'admin@gmail.com' is set on object 'Object Repository/tambah_stok_gagal/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:57:23 - [TEST_STEP][PASSED] - setEncryptedText(findTestObject("tambah_stok_gagal/Page_Capcinku/input_Masukkan kata sandi"), "hUKwJTbofgPU9eVlw/CnDQ=="): Text ****** has been set on object 'Object Repository/tambah_stok_gagal/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:23 - [MESSAGE][PASSED] - Text ****** has been set on object 'Object Repository/tambah_stok_gagal/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:23 - [TEST_STEP][PASSED] - sendKeys(findTestObject("tambah_stok_gagal/Page_Capcinku/input_Masukkan kata sandi"), Keys.chord(ENTER)): Keys 'ENTER + ' sent to object: 'Object Repository/tambah_stok_gagal/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:23 - [MESSAGE][PASSED] - Keys 'ENTER + ' sent to object: 'Object Repository/tambah_stok_gagal/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:23 - [TEST_STEP][PASSED] - click(findTestObject("tambah_stok_gagal/Page_Capcinku/span_relative flex items-center justify-center w")): Object: 'Object Repository/tambah_stok_gagal/Page_Capcinku/span_relative flex items-center justify-center w' is clicked on
+
+20-12-2026T15:57:25 - [MESSAGE][PASSED] - Object: 'Object Repository/tambah_stok_gagal/Page_Capcinku/span_relative flex items-center justify-center w' is clicked on
+
+20-12-2026T15:57:25 - [TEST_STEP][PASSED] - click(findTestObject("tambah_stok_gagal/Page_Capcinku/button_Tambah Stok")): Object: 'Object Repository/tambah_stok_gagal/Page_Capcinku/button_Tambah Stok' is clicked on
+
+20-12-2026T15:57:25 - [MESSAGE][PASSED] - Object: 'Object Repository/tambah_stok_gagal/Page_Capcinku/button_Tambah Stok' is clicked on
+
+20-12-2026T15:57:25 - [TEST_STEP][PASSED] - click(findTestObject("tambah_stok_gagal/Page_Capcinku/button_Simpan Stok")): Object: 'Object Repository/tambah_stok_gagal/Page_Capcinku/button_Simpan Stok' is clicked on
+
+20-12-2026T15:57:26 - [MESSAGE][PASSED] - Object: 'Object Repository/tambah_stok_gagal/Page_Capcinku/button_Simpan Stok' is clicked on
+
+20-12-2026T15:57:26 - [TEST_STEP][PASSED] - closeBrowser(): Browser is closed
+
+20-12-2026T15:57:26 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/Transaksi Gagal - Nominal Kurang" time="29.48" classname="Test Cases/Transaksi Gagal - Nominal Kurang" status="PASSED">
+         <system-out><![CDATA[20-12-2026T15:57:26 - [TEST_CASE][PASSED] - Test Cases/Transaksi Gagal - Nominal Kurang: Test Cases/Transaksi Gagal - Nominal Kurang
+
+20-12-2026T15:57:26 - [TEST_STEP][PASSED] - openBrowser(null): Browser is opened with url: 'null'
+
+20-12-2026T15:57:26 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+20-12-2026T15:57:26 - [MESSAGE][INFO] - User set preference: ['goog:chromeOptions', '{binary=/usr/bin/ungoogled-chromium}']
+
+20-12-2026T15:57:26 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+20-12-2026T15:57:32 - [MESSAGE][PASSED] - Browser is opened with url: 'null'
+
+20-12-2026T15:57:32 - [TEST_STEP][PASSED] - navigateToUrl("https://capstone-project-rho-sandy.vercel.app/"): Navigate to 'https://capstone-project-rho-sandy.vercel.app/' successfully
+
+20-12-2026T15:57:40 - [MESSAGE][PASSED] - Navigate to 'https://capstone-project-rho-sandy.vercel.app/' successfully
+
+20-12-2026T15:57:40 - [TEST_STEP][PASSED] - setText(findTestObject("transaksi_tunai_gagal_nominal/Page_Capcinku/input_namacontoh.com"), "karyawan@gmail.com"): Text 'karyawan@gmail.com' is set on object 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:57:41 - [MESSAGE][PASSED] - Text 'karyawan@gmail.com' is set on object 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:57:41 - [TEST_STEP][PASSED] - setEncryptedText(findTestObject("transaksi_tunai_gagal_nominal/Page_Capcinku/input_Masukkan kata sandi"), "Ed8wonoQeo4/fTvRzDBAQw=="): Text ****** has been set on object 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:42 - [MESSAGE][PASSED] - Text ****** has been set on object 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:42 - [TEST_STEP][PASSED] - sendKeys(findTestObject("transaksi_tunai_gagal_nominal/Page_Capcinku/input_Masukkan kata sandi"), Keys.chord(ENTER)): Keys 'ENTER + ' sent to object: 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:42 - [MESSAGE][PASSED] - Keys 'ENTER + ' sent to object: 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:57:42 - [TEST_STEP][PASSED] - click(findTestObject("transaksi_tunai_gagal_nominal/Page_Capcinku/span_Pilih")): Object: 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/span_Pilih' is clicked on
+
+20-12-2026T15:57:45 - [MESSAGE][PASSED] - Object: 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/span_Pilih' is clicked on
+
+20-12-2026T15:57:45 - [TEST_STEP][PASSED] - setText(findTestObject("transaksi_tunai_gagal_nominal/Page_Capcinku/input_0"), "1.0000"): Text '1.0000' is set on object 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/input_0'
+
+20-12-2026T15:57:45 - [MESSAGE][PASSED] - Text '1.0000' is set on object 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/input_0'
+
+20-12-2026T15:57:45 - [TEST_STEP][PASSED] - click(findTestObject("transaksi_tunai_gagal_nominal/Page_Capcinku/button_Simpan Transaksi")): Object: 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/button_Simpan Transaksi' is clicked on
+
+20-12-2026T15:57:55 - [MESSAGE][WARNING] - Waiting for element timed out
+
+20-12-2026T15:57:55 - [MESSAGE][PASSED] - Object: 'Object Repository/transaksi_tunai_gagal_nominal/Page_Capcinku/button_Simpan Transaksi' is clicked on
+
+20-12-2026T15:57:55 - [TEST_STEP][PASSED] - closeBrowser(): Browser is closed
+
+20-12-2026T15:57:56 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/Transaksi Tunai Berhasil" time="8.315" classname="Test Cases/Transaksi Tunai Berhasil" status="PASSED">
+         <system-out><![CDATA[20-12-2026T15:57:56 - [TEST_CASE][PASSED] - Test Cases/Transaksi Tunai Berhasil: Test Cases/Transaksi Tunai Berhasil
+
+20-12-2026T15:57:56 - [TEST_STEP][PASSED] - openBrowser("https://capstone-project-rho-sandy.vercel.app/"): Browser is opened with url: 'https://capstone-project-rho-sandy.vercel.app/'
+
+20-12-2026T15:57:56 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+20-12-2026T15:57:56 - [MESSAGE][INFO] - User set preference: ['goog:chromeOptions', '{binary=/usr/bin/ungoogled-chromium}']
+
+20-12-2026T15:57:56 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+20-12-2026T15:57:59 - [MESSAGE][PASSED] - Browser is opened with url: 'https://capstone-project-rho-sandy.vercel.app/'
+
+20-12-2026T15:57:59 - [TEST_STEP][PASSED] - switchToWindowTitle("Capcinku"): Switched to window with title: 'Capcinku'
+
+20-12-2026T15:57:59 - [MESSAGE][PASSED] - Switched to window with title: 'Capcinku'
+
+20-12-2026T15:57:59 - [TEST_STEP][PASSED] - setText(findTestObject("transaksi_tunai_berhasil/Page_Capcinku/input_namacontoh.com"), "karyawan@gmail.com"): Text 'karyawan@gmail.com' is set on object 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:58:00 - [MESSAGE][PASSED] - Text 'karyawan@gmail.com' is set on object 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:58:00 - [TEST_STEP][PASSED] - setEncryptedText(findTestObject("transaksi_tunai_berhasil/Page_Capcinku/input_Masukkan kata sandi"), "Ed8wonoQeo4/fTvRzDBAQw=="): Text ****** has been set on object 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:58:00 - [MESSAGE][PASSED] - Text ****** has been set on object 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:58:00 - [TEST_STEP][PASSED] - click(findTestObject("transaksi_tunai_berhasil/Page_Capcinku/button_Masuk")): Object: 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/button_Masuk' is clicked on
+
+20-12-2026T15:58:00 - [MESSAGE][PASSED] - Object: 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/button_Masuk' is clicked on
+
+20-12-2026T15:58:00 - [TEST_STEP][PASSED] - click(findTestObject("transaksi_tunai_berhasil/Page_Capcinku/div_es madu")): Object: 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/div_es madu' is clicked on
+
+20-12-2026T15:58:03 - [MESSAGE][PASSED] - Object: 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/div_es madu' is clicked on
+
+20-12-2026T15:58:03 - [TEST_STEP][PASSED] - click(findTestObject("transaksi_tunai_berhasil/Page_Capcinku/span_Pilih")): Object: 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/span_Pilih' is clicked on
+
+20-12-2026T15:58:03 - [MESSAGE][PASSED] - Object: 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/span_Pilih' is clicked on
+
+20-12-2026T15:58:03 - [TEST_STEP][PASSED] - click(findTestObject("transaksi_tunai_berhasil/Page_Capcinku/button_Uang Pas")): Object: 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/button_Uang Pas' is clicked on
+
+20-12-2026T15:58:04 - [MESSAGE][PASSED] - Object: 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/button_Uang Pas' is clicked on
+
+20-12-2026T15:58:04 - [TEST_STEP][PASSED] - click(findTestObject("transaksi_tunai_berhasil/Page_Capcinku/button_Masuk")): Object: 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/button_Masuk' is clicked on
+
+20-12-2026T15:58:04 - [MESSAGE][PASSED] - Object: 'Object Repository/transaksi_tunai_berhasil/Page_Capcinku/button_Masuk' is clicked on
+
+20-12-2026T15:58:04 - [TEST_STEP][PASSED] - closeBrowser(): Browser is closed
+
+20-12-2026T15:58:04 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <testcase name="Test Cases/Update Real Time Dashboard Admin" time="8.835" classname="Test Cases/Update Real Time Dashboard Admin" status="PASSED">
+         <system-out><![CDATA[20-12-2026T15:58:04 - [TEST_CASE][PASSED] - Test Cases/Update Real Time Dashboard Admin: Test Cases/Update Real Time Dashboard Admin
+
+20-12-2026T15:58:04 - [TEST_STEP][PASSED] - openBrowser(null): Browser is opened with url: 'null'
+
+20-12-2026T15:58:04 - [MESSAGE][INFO] - Starting 'Chrome' driver
+
+20-12-2026T15:58:04 - [MESSAGE][INFO] - User set preference: ['goog:chromeOptions', '{binary=/usr/bin/ungoogled-chromium}']
+
+20-12-2026T15:58:04 - [MESSAGE][INFO] - Action delay is set to 0 milliseconds
+
+20-12-2026T15:58:07 - [MESSAGE][PASSED] - Browser is opened with url: 'null'
+
+20-12-2026T15:58:07 - [TEST_STEP][PASSED] - navigateToUrl("https://capstone-project-rho-sandy.vercel.app/"): Navigate to 'https://capstone-project-rho-sandy.vercel.app/' successfully
+
+20-12-2026T15:58:07 - [MESSAGE][PASSED] - Navigate to 'https://capstone-project-rho-sandy.vercel.app/' successfully
+
+20-12-2026T15:58:07 - [TEST_STEP][PASSED] - setText(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/input_namacontoh.com"), "karyawan@gmail.com"): Text 'karyawan@gmail.com' is set on object 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:58:08 - [MESSAGE][PASSED] - Text 'karyawan@gmail.com' is set on object 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:58:08 - [TEST_STEP][PASSED] - setEncryptedText(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi"), "Ed8wonoQeo4/fTvRzDBAQw=="): Text ****** has been set on object 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:58:08 - [MESSAGE][PASSED] - Text ****** has been set on object 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:58:08 - [TEST_STEP][PASSED] - sendKeys(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi"), Keys.chord(ENTER)): Keys 'ENTER + ' sent to object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:58:08 - [MESSAGE][PASSED] - Keys 'ENTER + ' sent to object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:58:08 - [TEST_STEP][PASSED] - click(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/span_es matcha")): Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/span_es matcha' is clicked on
+
+20-12-2026T15:58:11 - [MESSAGE][PASSED] - Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/span_es matcha' is clicked on
+
+20-12-2026T15:58:11 - [TEST_STEP][PASSED] - click(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/span_es capucino")): Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/span_es capucino' is clicked on
+
+20-12-2026T15:58:11 - [MESSAGE][PASSED] - Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/span_es capucino' is clicked on
+
+20-12-2026T15:58:11 - [TEST_STEP][PASSED] - click(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/span_es konguan")): Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/span_es konguan' is clicked on
+
+20-12-2026T15:58:11 - [MESSAGE][PASSED] - Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/span_es konguan' is clicked on
+
+20-12-2026T15:58:11 - [TEST_STEP][PASSED] - click(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/button_Uang Pas")): Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/button_Uang Pas' is clicked on
+
+20-12-2026T15:58:11 - [MESSAGE][PASSED] - Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/button_Uang Pas' is clicked on
+
+20-12-2026T15:58:11 - [TEST_STEP][PASSED] - click(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/button_Simpan Transaksi")): Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/button_Simpan Transaksi' is clicked on
+
+20-12-2026T15:58:12 - [MESSAGE][PASSED] - Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/button_Simpan Transaksi' is clicked on
+
+20-12-2026T15:58:12 - [TEST_STEP][PASSED] - click(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/button_Keluar")): Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/button_Keluar' is clicked on
+
+20-12-2026T15:58:12 - [MESSAGE][PASSED] - Object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/button_Keluar' is clicked on
+
+20-12-2026T15:58:12 - [TEST_STEP][PASSED] - setText(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/input_namacontoh.com"), "admin@gmail.com"): Text 'admin@gmail.com' is set on object 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:58:12 - [MESSAGE][PASSED] - Text 'admin@gmail.com' is set on object 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_namacontoh.com'
+
+20-12-2026T15:58:12 - [TEST_STEP][PASSED] - setEncryptedText(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi"), "hUKwJTbofgPU9eVlw/CnDQ=="): Text ****** has been set on object 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:58:12 - [MESSAGE][PASSED] - Text ****** has been set on object 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:58:12 - [TEST_STEP][PASSED] - sendKeys(findTestObject("update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi"), Keys.chord(ENTER)): Keys 'ENTER + ' sent to object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:58:13 - [MESSAGE][PASSED] - Keys 'ENTER + ' sent to object: 'Object Repository/update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi'
+
+20-12-2026T15:58:13 - [TEST_STEP][PASSED] - closeBrowser(): Browser is closed
+
+20-12-2026T15:58:13 - [MESSAGE][PASSED] - Browser is closed]]></system-out>
+         <system-err><![CDATA[]]></system-err>
+      </testcase>
+      <system-out><![CDATA[20-12-2026T15:56:41 - [TEST_SUITE][PASSED] - Capcinku tes: null]]></system-out>
+      <system-err><![CDATA[]]></system-err>
+   </testsuite>
+</testsuites>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestCaseEntity>
+   <description></description>
+   <name>Transaksi Tunai Berhasil</name>
+   <tag></tag>
+   <integratedEntity>
+      <productName>TESTOPS</productName>
+      <properties>
+         <entry>
+            <key>createdByName</key>
+            <value>Anugerah Tallenta Agung</value>
+         </entry>
+         <entry>
+            <key>lastModifiedByName</key>
+            <value>Anugerah Tallenta Agung</value>
+         </entry>
+         <entry>
+            <key>createdByUuid</key>
+            <value>ce0798bd-7a3f-4801-92b3-7b493f3eed87</value>
+         </entry>
+         <entry>
+            <key>lastModifiedByUuid</key>
+            <value>ce0798bd-7a3f-4801-92b3-7b493f3eed87</value>
+         </entry>
+      </properties>
+      <type>TESTCASE</type>
+   </integratedEntity>
+   <comment></comment>
+   <origin>WEB_RECORDER</origin>
+   <recordOption>OTHER</recordOption>
+   <testCaseGuid>3b25dbde-6a67-49b8-81ae-eb3fe61c565d</testCaseGuid>
+</TestCaseEntity>

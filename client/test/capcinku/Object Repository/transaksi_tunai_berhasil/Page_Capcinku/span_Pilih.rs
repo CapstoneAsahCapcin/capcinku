@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WebElementEntity>
+   <description></description>
+   <name>span_Pilih</name>
+   <tag></tag>
+   <elementGuidId>9ecccbe8-d0da-4350-9a63-a4925eb164a3</elementGuidId>
+   <selectorCollection>
+      <entry>
+         <key>XPATH</key>
+         <value>//*[@aria-label = 'Tambah es capucino (Sedang) - Rp 15.000']//*[@class and contains(concat(' ', normalize-space(@class), ' '), ' rounded-lg ') and contains(concat(' ', normalize-space(@class), ' '), ' bg-brand-mint ') and contains(concat(' ', normalize-space(@class), ' '), ' text-brand-primary ') and contains(concat(' ', normalize-space(@class), ' '), ' whitespace-nowrap ')]</value>
+      </entry>
+      <entry>
+         <key>CSS</key>
+         <value>[aria-label=&quot;Tambah\ es\ capucino\ \(Sedang\)\ -\ Rp 15\.000&quot;] .rounded-lg.bg-brand-mint.text-brand-primary.whitespace-nowrap</value>
+      </entry>
+   </selectorCollection>
+   <selectorMethod>XPATH</selectorMethod>
+   <smartLocatorEnabled>false</smartLocatorEnabled>
+   <useRalativeImagePath>true</useRalativeImagePath>
+   <webElementProperties>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>tag</name>
+      <type>Main</type>
+      <value>span</value>
+      <webElementGuid>1a245f64-596b-408f-b10c-33c64e0762c7</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>aria-hidden</name>
+      <type>Main</type>
+      <value>true</value>
+      <webElementGuid>c8ade3f7-9cf5-44d7-819e-393751e87631</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>class</name>
+      <type>Main</type>
+      <value>h-7 sm:h-8 px-2.5 rounded-lg inline-flex items-center gap-1.5 shrink-0 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors bg-brand-mint text-brand-primary</value>
+      <webElementGuid>897f073a-d6d7-4c15-8b3a-f9c8a172d944</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>true</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>text</name>
+      <type>Main</type>
+      <value>Pilih</value>
+      <webElementGuid>5a97e861-8ef2-45e1-9c4b-6d6b60b83d12</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>parent</name>
+      <type>Main</type>
+      <value>md5.v1-edb2eff796eeef261167407763223d71</value>
+      <webElementGuid>7c9abd47-747c-4463-96f4-5c13bebb5013</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>xpath</name>
+      <type>Main</type>
+      <value>//*[@aria-label = 'Tambah es capucino (Sedang) - Rp 15.000']//*[@class and contains(concat(' ', normalize-space(@class), ' '), ' rounded-lg ') and contains(concat(' ', normalize-space(@class), ' '), ' bg-brand-mint ') and contains(concat(' ', normalize-space(@class), ' '), ' text-brand-primary ') and contains(concat(' ', normalize-space(@class), ' '), ' whitespace-nowrap ')]</value>
+      <webElementGuid>fa1691d7-3774-4e4a-93f9-c55870eb1e1d</webElementGuid>
+   </webElementProperties>
+   <webElementXpaths>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>xpath:attributes</name>
+      <type>Main</type>
+      <value>//*[@aria-label = 'Tambah es capucino (Sedang) - Rp 15.000']//*[@class and contains(concat(' ', normalize-space(@class), ' '), ' rounded-lg ') and contains(concat(' ', normalize-space(@class), ' '), ' bg-brand-mint ') and contains(concat(' ', normalize-space(@class), ' '), ' text-brand-primary ') and contains(concat(' ', normalize-space(@class), ' '), ' whitespace-nowrap ')]</value>
+      <webElementGuid>2db5891d-114c-4d50-b37c-425d98f4e797</webElementGuid>
+   </webElementXpaths>
+   <webElementXpaths>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>xpath:customAttributes</name>
+      <type>Main</type>
+      <value>//span[(text() = 'Pilih' or . = 'Pilih')]</value>
+      <webElementGuid>65b586b9-79ba-44d4-8e71-8f9b1e788ce2</webElementGuid>
+   </webElementXpaths>
+</WebElementEntity>

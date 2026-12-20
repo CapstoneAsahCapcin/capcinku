@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestCaseEntity>
+   <description></description>
+   <name>Tambah Stok Gagal</name>
+   <tag></tag>
+   <integratedEntity>
+      <productName>TESTOPS</productName>
+      <properties>
+         <entry>
+            <key>createdByName</key>
+            <value>Anugerah Tallenta Agung</value>
+         </entry>
+         <entry>
+            <key>lastModifiedByName</key>
+            <value>Anugerah Tallenta Agung</value>
+         </entry>
+         <entry>
+            <key>createdByUuid</key>
+            <value>ce0798bd-7a3f-4801-92b3-7b493f3eed87</value>
+         </entry>
+         <entry>
+            <key>lastModifiedByUuid</key>
+            <value>ce0798bd-7a3f-4801-92b3-7b493f3eed87</value>
+         </entry>
+      </properties>
+      <type>TESTCASE</type>
+   </integratedEntity>
+   <comment></comment>
+   <origin>WEB_RECORDER</origin>
+   <recordOption>OTHER</recordOption>
+   <testCaseGuid>e465338c-decc-4379-a621-484c994e2015</testCaseGuid>
+</TestCaseEntity>

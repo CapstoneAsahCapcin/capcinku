@@ -1,0 +1,97 @@
+Suite/Test/Step Name,Browser,Description,Tag,Start time,End time,Duration,Status
+Capcinku tes,Chrome 159.0.8154.107,,,20-12-2026 15:56:41,20-12-2026 15:58:13,1m - 31.667s,PASSED
+,,,,,,,
+Test Cases/Tambah Stok Berhasil,Chrome 159.0.8154.107,,,20-12-2026 15:56:41,20-12-2026 15:57:19,37.571s,PASSED
+openBrowser(null),Chrome 159.0.8154.107,,,20-12-2026 15:56:42,20-12-2026 15:57:02,20.115s,PASSED
+"navigateToUrl(""https://capstone-project-rho-sandy.vercel.app/"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:02,20-12-2026 15:57:02,0.614s,PASSED
+"setText(findTestObject(""tambah_stok_berhasil/Page_Capcinku/input_namacontoh.com""), ""admin@gmail.com"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:02,20-12-2026 15:57:04,1.048s,PASSED
+"setEncryptedText(findTestObject(""tambah_stok_berhasil/Page_Capcinku/input_Masukkan kata sandi""), ""hUKwJTbofgPU9eVlw/CnDQ=="")",Chrome 159.0.8154.107,,,20-12-2026 15:57:04,20-12-2026 15:57:04,0.303s,PASSED
+"sendKeys(findTestObject(""tambah_stok_berhasil/Page_Capcinku/input_Masukkan kata sandi""), Keys.chord(ENTER))",Chrome 159.0.8154.107,,,20-12-2026 15:57:04,20-12-2026 15:57:04,0.211s,PASSED
+"click(findTestObject(""tambah_stok_berhasil/Page_Capcinku/a_Stok  Menu""))",Chrome 159.0.8154.107,,,20-12-2026 15:57:04,20-12-2026 15:57:07,2.568s,PASSED
+"click(findTestObject(""tambah_stok_berhasil/Page_Capcinku/button_Tambah Stok""))",Chrome 159.0.8154.107,,,20-12-2026 15:57:07,20-12-2026 15:57:07,0.267s,PASSED
+"setText(findTestObject(""tambah_stok_berhasil/Page_Capcinku/input_Jumlah Cincau Masuk (gr)""), ""12"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:07,20-12-2026 15:57:07,0.294s,PASSED
+"setText(findTestObject(""tambah_stok_berhasil/Page_Capcinku/input_Tgl Kedaluwarsa""), ""2026-12-29"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:07,20-12-2026 15:57:07,0.340s,PASSED
+"targetDate = ""2026-12-29""",Chrome 159.0.8154.107,,,20-12-2026 15:57:07,20-12-2026 15:57:07,0.002s,PASSED
+"js = 
+    const input = document.getElementById('tgl-exp-baru');
+
+    if (!input) {
+        throw new Error('Tanggal kedaluwarsa input tidak ditemukan');
+    }
+
+    const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value'
+    ).set;
+
+    setter.call(input, '$targetDate');
+
+    input.dispatchEvent(
+        new Event('input', { bubbles: true })
+    );
+
+    input.dispatchEvent(
+        new Event('change', { bubbles: true })
+    );
+
+    return input.value;
+",Chrome 159.0.8154.107,,,20-12-2026 15:57:08,20-12-2026 15:57:08,0.026s,PASSED
+"executeJavaScript(js, null)",Chrome 159.0.8154.107,,,20-12-2026 15:57:08,20-12-2026 15:57:08,0.027s,PASSED
+"actualDate = value;"", null).toString()",Chrome 159.0.8154.107,,,20-12-2026 15:57:08,20-12-2026 15:57:08,0.025s,PASSED
+"verifyEqual(actualDate, targetDate)",Chrome 159.0.8154.107,,,20-12-2026 15:57:08,20-12-2026 15:57:08,0.032s,PASSED
+"setText(findTestObject(""tambah_stok_berhasil/Page_Capcinku/input_Contoh_ Produksi pagi _ kiriman supplier""), ""tes berhasillll"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:08,20-12-2026 15:57:08,0.305s,PASSED
+"click(findTestObject(""tambah_stok_berhasil/Page_Capcinku/button_Simpan Stok""))",Chrome 159.0.8154.107,,,20-12-2026 15:57:08,20-12-2026 15:57:08,0.152s,PASSED
+"click(findTestObject(""tambah_stok_berhasil/Page_Capcinku/svg_w-4 h-4""))",Chrome 159.0.8154.107,,,20-12-2026 15:57:08,20-12-2026 15:57:18,10.124s,PASSED
+takeFullPageScreenshot(),Chrome 159.0.8154.107,,,20-12-2026 15:57:18,20-12-2026 15:57:19,0.547s,PASSED
+closeBrowser(),Chrome 159.0.8154.107,,,20-12-2026 15:57:19,20-12-2026 15:57:19,0.153s,PASSED
+,,,,,,,
+Test Cases/Tambah Stok Gagal,Chrome 159.0.8154.107,,,20-12-2026 15:57:19,20-12-2026 15:57:26,7.216s,PASSED
+openBrowser(null),Chrome 159.0.8154.107,,,20-12-2026 15:57:19,20-12-2026 15:57:21,2.112s,PASSED
+"navigateToUrl(""https://capstone-project-rho-sandy.vercel.app/"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:21,20-12-2026 15:57:22,0.494s,PASSED
+"setText(findTestObject(""tambah_stok_gagal/Page_Capcinku/input_namacontoh.com""), ""admin@gmail.com"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:22,20-12-2026 15:57:23,0.943s,PASSED
+"setEncryptedText(findTestObject(""tambah_stok_gagal/Page_Capcinku/input_Masukkan kata sandi""), ""hUKwJTbofgPU9eVlw/CnDQ=="")",Chrome 159.0.8154.107,,,20-12-2026 15:57:23,20-12-2026 15:57:23,0.272s,PASSED
+"sendKeys(findTestObject(""tambah_stok_gagal/Page_Capcinku/input_Masukkan kata sandi""), Keys.chord(ENTER))",Chrome 159.0.8154.107,,,20-12-2026 15:57:23,20-12-2026 15:57:23,0.167s,PASSED
+"click(findTestObject(""tambah_stok_gagal/Page_Capcinku/span_relative flex items-center justify-center w""))",Chrome 159.0.8154.107,,,20-12-2026 15:57:23,20-12-2026 15:57:25,2.169s,PASSED
+"click(findTestObject(""tambah_stok_gagal/Page_Capcinku/button_Tambah Stok""))",Chrome 159.0.8154.107,,,20-12-2026 15:57:25,20-12-2026 15:57:25,0.247s,PASSED
+"click(findTestObject(""tambah_stok_gagal/Page_Capcinku/button_Simpan Stok""))",Chrome 159.0.8154.107,,,20-12-2026 15:57:25,20-12-2026 15:57:26,0.155s,PASSED
+closeBrowser(),Chrome 159.0.8154.107,,,20-12-2026 15:57:26,20-12-2026 15:57:26,0.575s,PASSED
+,,,,,,,
+Test Cases/Transaksi Gagal - Nominal Kurang,Chrome 159.0.8154.107,,,20-12-2026 15:57:26,20-12-2026 15:57:56,29.480s,PASSED
+openBrowser(null),Chrome 159.0.8154.107,,,20-12-2026 15:57:26,20-12-2026 15:57:32,5.775s,PASSED
+"navigateToUrl(""https://capstone-project-rho-sandy.vercel.app/"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:32,20-12-2026 15:57:40,8.509s,PASSED
+"setText(findTestObject(""transaksi_tunai_gagal_nominal/Page_Capcinku/input_namacontoh.com""), ""karyawan@gmail.com"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:40,20-12-2026 15:57:41,0.962s,PASSED
+"setEncryptedText(findTestObject(""transaksi_tunai_gagal_nominal/Page_Capcinku/input_Masukkan kata sandi""), ""Ed8wonoQeo4/fTvRzDBAQw=="")",Chrome 159.0.8154.107,,,20-12-2026 15:57:41,20-12-2026 15:57:42,0.374s,PASSED
+"sendKeys(findTestObject(""transaksi_tunai_gagal_nominal/Page_Capcinku/input_Masukkan kata sandi""), Keys.chord(ENTER))",Chrome 159.0.8154.107,,,20-12-2026 15:57:42,20-12-2026 15:57:42,0.263s,PASSED
+"click(findTestObject(""transaksi_tunai_gagal_nominal/Page_Capcinku/span_Pilih""))",Chrome 159.0.8154.107,,,20-12-2026 15:57:42,20-12-2026 15:57:45,2.886s,PASSED
+"setText(findTestObject(""transaksi_tunai_gagal_nominal/Page_Capcinku/input_0""), ""1.0000"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:45,20-12-2026 15:57:45,0.334s,PASSED
+"click(findTestObject(""transaksi_tunai_gagal_nominal/Page_Capcinku/button_Simpan Transaksi""))",Chrome 159.0.8154.107,,,20-12-2026 15:57:45,20-12-2026 15:57:55,10.104s,PASSED
+closeBrowser(),Chrome 159.0.8154.107,,,20-12-2026 15:57:55,20-12-2026 15:57:56,0.190s,PASSED
+,,,,,,,
+Test Cases/Transaksi Tunai Berhasil,Chrome 159.0.8154.107,,,20-12-2026 15:57:56,20-12-2026 15:58:04,8.315s,PASSED
+"openBrowser(""https://capstone-project-rho-sandy.vercel.app/"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:56,20-12-2026 15:57:59,3.171s,PASSED
+"switchToWindowTitle(""Capcinku"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:59,20-12-2026 15:57:59,0.096s,PASSED
+"setText(findTestObject(""transaksi_tunai_berhasil/Page_Capcinku/input_namacontoh.com""), ""karyawan@gmail.com"")",Chrome 159.0.8154.107,,,20-12-2026 15:57:59,20-12-2026 15:58:00,0.833s,PASSED
+"setEncryptedText(findTestObject(""transaksi_tunai_berhasil/Page_Capcinku/input_Masukkan kata sandi""), ""Ed8wonoQeo4/fTvRzDBAQw=="")",Chrome 159.0.8154.107,,,20-12-2026 15:58:00,20-12-2026 15:58:00,0.226s,PASSED
+"click(findTestObject(""transaksi_tunai_berhasil/Page_Capcinku/button_Masuk""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:00,20-12-2026 15:58:00,0.190s,PASSED
+"click(findTestObject(""transaksi_tunai_berhasil/Page_Capcinku/div_es madu""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:00,20-12-2026 15:58:03,2.930s,PASSED
+"click(findTestObject(""transaksi_tunai_berhasil/Page_Capcinku/span_Pilih""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:03,20-12-2026 15:58:03,0.215s,PASSED
+"click(findTestObject(""transaksi_tunai_berhasil/Page_Capcinku/button_Uang Pas""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:03,20-12-2026 15:58:04,0.208s,PASSED
+"click(findTestObject(""transaksi_tunai_berhasil/Page_Capcinku/button_Masuk""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:04,20-12-2026 15:58:04,0.249s,PASSED
+closeBrowser(),Chrome 159.0.8154.107,,,20-12-2026 15:58:04,20-12-2026 15:58:04,0.107s,PASSED
+,,,,,,,
+Test Cases/Update Real Time Dashboard Admin,Chrome 159.0.8154.107,,,20-12-2026 15:58:04,20-12-2026 15:58:13,8.835s,PASSED
+openBrowser(null),Chrome 159.0.8154.107,,,20-12-2026 15:58:04,20-12-2026 15:58:07,2.531s,PASSED
+"navigateToUrl(""https://capstone-project-rho-sandy.vercel.app/"")",Chrome 159.0.8154.107,,,20-12-2026 15:58:07,20-12-2026 15:58:07,0.464s,PASSED
+"setText(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/input_namacontoh.com""), ""karyawan@gmail.com"")",Chrome 159.0.8154.107,,,20-12-2026 15:58:07,20-12-2026 15:58:08,0.940s,PASSED
+"setEncryptedText(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi""), ""Ed8wonoQeo4/fTvRzDBAQw=="")",Chrome 159.0.8154.107,,,20-12-2026 15:58:08,20-12-2026 15:58:08,0.234s,PASSED
+"sendKeys(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi""), Keys.chord(ENTER))",Chrome 159.0.8154.107,,,20-12-2026 15:58:08,20-12-2026 15:58:08,0.190s,PASSED
+"click(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/span_es matcha""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:08,20-12-2026 15:58:11,2.356s,PASSED
+"click(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/span_es capucino""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:11,20-12-2026 15:58:11,0.200s,PASSED
+"click(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/span_es konguan""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:11,20-12-2026 15:58:11,0.230s,PASSED
+"click(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/button_Uang Pas""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:11,20-12-2026 15:58:11,0.202s,PASSED
+"click(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/button_Simpan Transaksi""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:11,20-12-2026 15:58:12,0.279s,PASSED
+"click(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/button_Keluar""))",Chrome 159.0.8154.107,,,20-12-2026 15:58:12,20-12-2026 15:58:12,0.244s,PASSED
+"setText(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/input_namacontoh.com""), ""admin@gmail.com"")",Chrome 159.0.8154.107,,,20-12-2026 15:58:12,20-12-2026 15:58:12,0.303s,PASSED
+"setEncryptedText(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi""), ""hUKwJTbofgPU9eVlw/CnDQ=="")",Chrome 159.0.8154.107,,,20-12-2026 15:58:12,20-12-2026 15:58:12,0.320s,PASSED
+"sendKeys(findTestObject(""update_real_time_dashboard_admin/Page_Capcinku/input_Masukkan kata sandi""), Keys.chord(ENTER))",Chrome 159.0.8154.107,,,20-12-2026 15:58:12,20-12-2026 15:58:13,0.182s,PASSED
+closeBrowser(),Chrome 159.0.8154.107,,,20-12-2026 15:58:13,20-12-2026 15:58:13,0.103s,PASSED

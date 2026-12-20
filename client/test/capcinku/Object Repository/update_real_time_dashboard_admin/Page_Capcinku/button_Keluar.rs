@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WebElementEntity>
+   <description></description>
+   <name>button_Keluar</name>
+   <tag></tag>
+   <elementGuidId>4c6c916c-246a-4192-98e2-71985f8a1c50</elementGuidId>
+   <selectorCollection>
+      <entry>
+         <key>XPATH</key>
+         <value>//*[(@aria-label = 'Keluar') and @class and contains(concat(' ', normalize-space(@class), ' '), ' sm:flex ')]</value>
+      </entry>
+      <entry>
+         <key>CSS</key>
+         <value>[aria-label=&quot;Keluar&quot;].sm\:flex</value>
+      </entry>
+   </selectorCollection>
+   <selectorMethod>XPATH</selectorMethod>
+   <smartLocatorEnabled>false</smartLocatorEnabled>
+   <useRalativeImagePath>true</useRalativeImagePath>
+   <webElementProperties>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>tag</name>
+      <type>Main</type>
+      <value>button</value>
+      <webElementGuid>41a6ae8e-1378-4b69-a45f-383e9fa702dd</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>true</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>type</name>
+      <type>Main</type>
+      <value>button</value>
+      <webElementGuid>fd7f0592-3c14-4971-a904-83851c293eb3</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>true</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>title</name>
+      <type>Main</type>
+      <value>Keluar</value>
+      <webElementGuid>791dc712-cbb0-4401-ad48-c95a30c5faf5</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>aria-label</name>
+      <type>Main</type>
+      <value>Keluar</value>
+      <webElementGuid>dace7d97-17ab-4448-9b58-cff90accb9be</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>class</name>
+      <type>Main</type>
+      <value>hidden sm:flex w-9 h-9 rounded-full bg-white/55 hover:bg-white/80 border border-black/10 items-center justify-center text-slate-900 transition shrink-0 cursor-pointer</value>
+      <webElementGuid>93b2bec5-05ed-4273-8a55-3bc37e08223b</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>parent</name>
+      <type>Main</type>
+      <value>md5.v1-53804373cfaf6baa09a4df2533092e40</value>
+      <webElementGuid>5ac33232-ff2d-4336-83a0-742f7fee67a3</webElementGuid>
+   </webElementProperties>
+   <webElementProperties>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>xpath</name>
+      <type>Main</type>
+      <value>//*[(@aria-label = 'Keluar') and @class and contains(concat(' ', normalize-space(@class), ' '), ' sm:flex ')]</value>
+      <webElementGuid>70a6cb6a-666c-44f0-aa50-d0ee79ccadc8</webElementGuid>
+   </webElementProperties>
+   <webElementXpaths>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>xpath:attributes</name>
+      <type>Main</type>
+      <value>//*[(@aria-label = 'Keluar') and @class and contains(concat(' ', normalize-space(@class), ' '), ' sm:flex ')]</value>
+      <webElementGuid>c26c6bce-0a8a-4db1-b34a-d7f4ad2b711e</webElementGuid>
+   </webElementXpaths>
+   <webElementXpaths>
+      <isSelected>false</isSelected>
+      <matchCondition>equals</matchCondition>
+      <name>xpath:customAttributes</name>
+      <type>Main</type>
+      <value>//button[@type = 'button' and @title = 'Keluar']</value>
+      <webElementGuid>16c48248-f55a-4f05-ad40-be98e2d18fc6</webElementGuid>
+   </webElementXpaths>
+</WebElementEntity>
