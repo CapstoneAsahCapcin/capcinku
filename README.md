@@ -46,7 +46,8 @@ npm run dev
 Frontend berjalan di `http://localhost:5173` dan meneruskan permintaan `/api/*` ke backend.
 
 ## Referensi Contract API
-Pergi ke URL `http:localhost:3000/reference/` disana terdapat dokumentasi dan tempat testing API
+
+Pergi ke URL `http://localhost:3000/reference/` — di sana terdapat dokumentasi OpenAPI dan tempat testing API.
 
 ## Autentikasi
 
@@ -120,9 +121,21 @@ Aplikasi **Capcinku** mengombinasikan model *Machine Learning* untuk prediksi nu
    - **Model yang Dilatih & Dibandingkan:**
      - **Ridge Regression** — Model regresi linear dengan regularisasi L2 yang efektif menangkap tren pertumbuhan linear (rata-rata omzet naik +112% dari Buku 1 ~Rp270 rb menjadi Buku 5 ~Rp572 rb/hari; volume `data_test` rata-rata 93,74 gelas/hari vs `data_train` 71,67 gelas/hari) dan mencegah *overfitting* pada data berukuran kecil–menengah.
      - **Random Forest Regressor** — Model *ensemble* berbasis pohon keputusan yang mampu menangkap pola non-linear dan interaksi antar fitur (seperti kombinasi musim hujan/kemarau, hari akhir pekan, dan status libur kampus).
-   - **Fitur Input:** Data historis penjualan/transaksi terbaru, tren waktu (`tahun`, `bulan`, `hari`, `akhir_pekan`, fitur kalender siklikal `sin`/`cos`, serta `daysSince2024`), prakiraan musim/cuaca (`Hujan` / `Kemarau` dan data otomatis dari **API BMKG** dengan imputer bila tidak tersedia), serta status kalender kampus (`Kuliah` / `Libur` atau `is_academic_holiday`).
-   - **Skema Pelatihan & Evaluasi:** Pembagian berbasis waktu (*time-based split*) menggunakan `data_train` (Buku 1–4 / 132 hari: 27 Jan 2024 – 21 Sep 2026) untuk pelatihan dan `data_test` (Buku 5 / 34 hari: 22 Sep – 28 Okt 2026) untuk pengujian.
-   - **Deployment & Inference:** Model final (Random Forest) diekspor ke format **ONNX** (`model/models/final_cincau_demand_model.onnx`) dan disajikan bersama fitur AI lewat **REST API (Express)** menggunakan `onnxruntime-node` di folder `model/`. Visualisasi eksplorasi data dan evaluasi model disajikan melalui dasbor interaktif **Streamlit** di [capcin-asweger-dashboard-model.streamlit.app](https://capcin-asweger-dashboard-model.streamlit.app/).
+   - **Fitur Input:** Data historis penjualan/transaksi terbaru (`rata2_7hari`), tren waktu (`tahun`, `bulan`, `hari`/`dow`, `akhir_pekan`/`weekend`, fitur kalender siklikal `sin`/`cos`, serta `daysSince2024`), prakiraan musim/cuaca (`Hujan` / `Kemarau` dan data otomatis dari **API BMKG** dengan imputer bila tidak tersedia), serta status kalender kampus (`Kuliah` / `Libur` atau `is_academic_holiday`).
+   - **Skema Pelatihan & Evaluasi:** Pembagian berbasis waktu (*time-based split*) menggunakan `data_train` (Buku 1–4) dan `data_test` (Buku 5) secara kronologis agar bebas *data leakage*. Setelah baris awal tanpa fitur riwayat `rata2_7hari` dihapus, diperoleh **107 baris data latih** dan **32 baris data uji**.
+   - **Hasil Validasi Silang (TimeSeriesSplit 4 fold pada data latih):**
+     - **Ridge Regression:** MAE per fold `[12.0, 17.1, 9.4, 11.9]` | rata-rata **12,61 gelas**
+     - **Random Forest:** MAE per fold `[12.6, 18.0, 13.6, 9.3]` | rata-rata **13,37 gelas**
+   - **Hasil Evaluasi pada Data Uji (32 hari valid):**
+
+     | Model | MAE (gelas) | RMSE (gelas) | MAPE (%) |
+     | :--- | :---: | :---: | :---: |
+     | **Ridge Regression** | **13,75** | **17,80** | **14,51%** |
+     | Naif (`rata2_7hari`) | 14,09 | 18,20 | 15,15% |
+     | Random Forest | 14,47 | 19,06 | 14,84% |
+     | Baseline (rata-rata per hari) | 23,14 | 27,78 | 22,81% |
+
+   - **Deployment & Inference:** Model inferensi pada layanan `model/` disajikan dalam format **ONNX** (`model/models/final_cincau_demand_model.onnx`) bersama fitur AI lewat **REST API (Express)** menggunakan `onnxruntime-node`. Sementara itu, pada eksperimen notebook Data Science, **Ridge Regression** disimpan sebagai `capcin_app/model/model_final.joblib` karena mencatat error terendah pada seluruh metrik pengujian (menurunkan MAE sekitar **40,6%** dibanding *baseline*). Visualisasi eksplorasi data dan evaluasi model disajikan melalui dasbor interaktif **Streamlit** di [capcin-asweger-dashboard-model.streamlit.app](https://capcin-asweger-dashboard-model.streamlit.app/).
 
 2. **Ringkasan & Saran Stok Instan (Groq API)**
    - Service `model/` (`model/src/services/genaiService.js`) mengolah hasil angka prediksi bersama konteks cuaca BMKG, status libur akademik, dan catatan kualitas data melalui **Groq API** menjadi **Ringkasan AI Groq** berbahasa natural yang singkat, logis, dan mudah dipahami pemilik usaha.
@@ -147,4 +160,4 @@ Fitur **Peramalan AI** dan akses ke **Dasbor Penjualan & Prediksi Stok** ditujuk
    - Di dalam dasbor, pantau tren omzet/penjualan historis, perbandingan kondisi (periode, musim, dan status kuliah/libur), serta detail evaluasi prediksi stok.
 5. **Pantau Rekap Hasil Prediksi**
    - Di bawah tombol dasbor, periksa tabel **Rekap Hasil Prediksi** yang membandingkan **Hasil Prediksi** dengan **Hasil Asli** harian sebagai bahan pertimbangan keputusan restock (mengingat masa simpan cincau ~2 hari).
-   - *Catatan:* Informasi peramalan hanya sebagai bahan pertimbangan; keputusan restock dan pembelian bahan baku ke pemasok tetap dilakukan oleh pemilik UMKM di luar aplikasi.
+   - *Catatan:* Informasi peramalan hanya sebagai bahan pertimbangan; keputusan restock dan pembelian bahan baku ke pemasok tetap dilakukan oleh pemilik UMKM di luar aplikasi. Saat ini dasbor Streamlit menampilkan dataset historis/evaluasi yang telah dimuat dan belum membaca transaksi baru yang diinput karyawan secara *real-time*.
